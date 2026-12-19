@@ -10,7 +10,9 @@ An Omega crew picks up routine test and documentation maintenance in a small tes
 
 Planning kit. Build and document the actual application with Tirion during the event. Record the tested install and run commands here before submitting.
 
+- [First Tirion session](docs/tirion-kickoff.md)
 - [Build plan](docs/build-plan.md)
+- [Run evidence](runs/README.md)
 - [Submission checklist and demo](docs/submission.md)
 - [Official rules](https://www.wemakedevs.org/hackathons/nightshift/rules)
 - [Official tool resources](https://www.wemakedevs.org/hackathons/nightshift/resources)
