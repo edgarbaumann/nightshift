@@ -5,6 +5,7 @@ node_modules/
 coverage/
 dist/
 .omega/
+.nightshift/
 .sonarqube/
 .scannerwork/
 *.pem

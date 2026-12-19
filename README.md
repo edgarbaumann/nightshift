@@ -8,7 +8,22 @@ An Omega crew picks up routine test and documentation maintenance in a small tes
 
 ## Project status
 
-Planning kit. Build and document the actual application with Tirion during the event. Record the tested install and run commands here before submitting.
+The local M1 prototype follows [the merged plan, section 8.2](docs/bauplan.md). The seven-step Omega workflow uses an offline stub worker and a scripted verifier. `publish` and `gate` are blocked in this prototype; it does not change a target repository or call a model service.
+
+```sh
+npm ci --ignore-scripts
+npm run plug-test
+npm run nightshift -- start --id local-demo
+npm run nightshift -- status --id local-demo
+```
+
+Use Node.js 22.18 or newer. `plug-test` starts an isolated two-task test case, kills only its child during the second `fix`, and starts a fresh child with the same case ID. The private checkpoints and the repair outcome journal stay in the ignored `.nightshift/` directory, not in `runs/`.
+
+Local verification on Node.js 24.22.3: `typecheck`, `build`, and `check:secrets` passed; `test` and `test:coverage` each passed 9 tests and produced a nonempty LCOV report on the coverage run. `plug-test` confirmed that task one stayed complete and task two ran `prepare` once, entered `fix` twice, and committed just one fixture repair. Starting the completed case again ran no work steps.
+
+The implementation is in `src/`, with the drill and hygiene check in `scripts/`, tests in `test/`, and pinned Omega versions in the package manifest and lockfile. [The Sonar CI draft](docs/sonar-ci-draft.yml) is inactive. Live Tirion repair, target-repository tests, GitHub, SonarQube, and overnight evidence are outside this local result.
+
+For the M2 subprocess and recovery drills, see [local M2 reproduction and live prerequisites](docs/m2-local.md).
 
 - [First Tirion session](docs/tirion-kickoff.md)
 - [Build plan](docs/build-plan.md)
