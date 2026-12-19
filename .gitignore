@@ -1,0 +1,12 @@
+.env
+.env.*
+!.env.example
+node_modules/
+coverage/
+dist/
+.omega/
+.sonarqube/
+.scannerwork/
+*.pem
+*.key
+.DS_Store
