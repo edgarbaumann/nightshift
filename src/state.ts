@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, fsyncSync, linkSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { hostname } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -22,9 +22,12 @@ function publish(path: string, value: unknown, exclusive = false): void {
     else renameSync(temp, path);
     const dir = openSync(dirname(path), 'r');
     try { fsyncSync(dir); } finally { closeSync(dir); }
-  } finally {
-    try { unlinkSync(temp); } catch (error) { if (!hasCode(error, 'ENOENT')) throw error; }
+  } catch (error) {
+    try { rmSync(temp, { force: true }); }
+    catch (cleanupError) { throw new AggregateError([error, cleanupError], 'Could not publish or clean up state'); }
+    throw error;
   }
+  rmSync(temp, { force: true });
 }
 
 export function save(path: string, value: unknown, backup = false): void {

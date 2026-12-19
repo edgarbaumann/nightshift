@@ -45,6 +45,14 @@ test('does not duplicate a committed effect even without a checkpoint', async ()
   expect(calls).toBe(1);
 });
 
+test('preserves the winning outcome when another writer has already published', async () => {
+  await expect(effect(dir, 'fix', async () => {
+    await effect(dir, 'fix', async () => 'winner');
+    return 'loser';
+  })).rejects.toMatchObject({ code: 'EEXIST' });
+  expect(JSON.parse(readFileSync(join(dir, 'fix.outcome.json'), 'utf8'))).toBe('winner');
+});
+
 test('retries an intent without an outcome', async () => {
   await expect(effect(dir, 'fix', async () => { throw Error('interrupted'); })).rejects.toThrow();
   expect(await effect(dir, 'fix', async () => 'repaired')).toBe('repaired');

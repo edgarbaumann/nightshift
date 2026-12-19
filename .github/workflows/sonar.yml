@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: '22.18.0'
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - run: npm run typecheck
       - run: npm run build
       - run: npm run test:coverage
@@ -30,4 +30,6 @@ jobs:
           args: >-
             -Dsonar.organization=edgarbaumann
             -Dsonar.projectKey=edgarbaumann_nightshift
+            -Dsonar.tests=test
+            -Dsonar.test.inclusions=test/**/*
             -Dsonar.javascript.lcov.reportPaths=coverage/lcov.info

@@ -7,8 +7,8 @@ import { runItem, StubWorker } from './workflow.js';
 
 const tasks = ['task-one', 'task-two'];
 
-async function main() {
-  const [command, flag, id, drill, ...rest] = process.argv.slice(2);
+export async function runCli(args: string[]) {
+  const [command, flag, id, drill, ...rest] = args;
   const isM2Drill = command === 'run-one' && ['--drill-fix', '--drill-test', '--drill-slow'].includes(drill ?? '');
   if (!id || flag !== '--id' || rest.length || (drill !== undefined && !isM2Drill && (command !== 'start' || drill !== '--drill-pause'))) {
     throw Error('Usage: nightshift <run-one|start|status> --id <case>');
@@ -36,14 +36,17 @@ async function main() {
       await runItem(itemDir(dir, task), task, new StubWorker(), async (step) => {
         if (drill && task === 'task-two' && step === 'fix') {
           console.log('drill: fix intent persisted');
-          for (;;) await setTimeout(1000);
+          await setTimeout(30_000);
+          throw Error('Drill expired before interruption');
         }
       });
     }
   } finally { release(); }
 }
 
-main().catch(() => {
-  console.error('Nightshift stopped; no live action was taken. Check the command and private case state.');
-  process.exitCode = 1;
-});
+if (import.meta.main) {
+  await runCli(process.argv.slice(2)).catch(() => {
+    console.error('Nightshift stopped; no live action was taken. Check the command and private case state.');
+    process.exitCode = 1;
+  });
+}

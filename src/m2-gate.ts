@@ -3,7 +3,7 @@ export interface SonarPullRequest { key: string; base: string; commit: { sha: st
 export interface CheckRun { name: string; head_sha: string; app: { id: number }; pull_requests: { number: number }[]; status: string; conclusion: string | null; completed_at: string | null }
 export type Verdict = 'pass' | 'block';
 const sha = /^[a-f0-9]{40}$/;
-const date = (value: string | null) => value === null ? NaN : Date.parse(value);
+const date = (value: string | null) => value === null ? Number.NaN : Date.parse(value);
 const expected = { base: 'main', name: 'SonarQube Cloud Quality Gate', app: 42, pr: 7 };
 
 // Contract fixtures only: fallback calibration is a separate, explicit input.
