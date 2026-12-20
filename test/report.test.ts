@@ -115,6 +115,19 @@ describe('formatTimestamp', () => {
     expect(formatTimestamp('not a date')).toBe('unknown');
   });
 
+  it('shows unknown for offset-less, non-ISO and invalid values', () => {
+    for (const value of ['2026-12-21T22:00:00', '2026', 'Dec 21 2026', '2026-12-21', '2026-13-01T00:00:00Z']) {
+      expect(formatTimestamp(value)).toBe('unknown');
+    }
+    expect(formatTimestamp(42 as unknown as string)).toBe('unknown');
+  });
+
+  it('accepts optional seconds and fractions and converts offsets to UTC', () => {
+    expect(formatTimestamp('2026-12-21T22:00Z')).toBe('2026-12-21 22:00 UTC');
+    expect(formatTimestamp('2026-12-21T22:00:30.5+01:00')).toBe('2026-12-21 21:00 UTC');
+    expect(formatTimestamp('2026-12-21T22:00:00-05:30')).toBe('2026-12-22 03:30 UTC');
+  });
+
   it('formats the same instant in UTC', () => {
     expect(formatTimestamp('2026-01-01T00:00:00Z')).toBe('2026-01-01 00:00 UTC');
     expect(formatTimestamp('2026-03-04T23:59:59.999Z')).toBe('2026-03-04 23:59 UTC');
@@ -218,6 +231,16 @@ describe('renderReportHtml', () => {
     const html = renderReportHtml(makeSummary());
     expect(html).toContain('<p>No failures recorded.</p>');
     expect(html).toContain('<p>No gaps recorded.</p>');
+  });
+
+  it('shows unknown, not "none recorded", for null or missing failures and gaps', () => {
+    const missing = { failures: undefined, gaps: undefined } as unknown as Partial<ReportSummary>;
+    for (const overrides of [{ failures: null, gaps: null }, missing]) {
+      const html = renderReportHtml(makeSummary(overrides));
+      expect(html).toMatch(/<h2 id="failures">Failures<\/h2>\n<p>unknown<\/p>/);
+      expect(html).toMatch(/<h2 id="gaps">Gaps<\/h2>\n<p>unknown<\/p>/);
+      expect(html).not.toContain('recorded.');
+    }
   });
 
   it('lists failures and gaps with evidence', () => {

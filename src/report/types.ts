@@ -76,7 +76,7 @@ export interface ReportSummary {
   ended_at: string | null;
   duration_ms: number | null;
   interventions: number | null;
-  gaps: ReportGap[];
+  gaps: ReportGap[] | null;
   first_tirion_action: ReportAction | null;
   last_tirion_action: ReportAction | null;
   attempts: number | null;
@@ -86,7 +86,7 @@ export interface ReportSummary {
   verified: number | null;
   merged: number | null;
   confirmed_fixed: number | null;
-  failures: ReportFailure[];
+  failures: ReportFailure[] | null;
   cost_usd: ReportCost | null;
   next_action: ReportNextAction | null;
 }

@@ -64,8 +64,9 @@ function renderDl(rows: Row[]): string {
   return `<dl>\n${items.join('\n')}\n</dl>`;
 }
 
-/** Renders a list of plain-text items, or a fixed message when there are none. */
-function renderList(items: string[], emptyText: string): string {
+/** Renders plain-text items; a null list is "unknown", an empty one shows `emptyText`. */
+function renderList(items: string[] | null, emptyText: string): string {
+  if (items === null) return `<p>${UNKNOWN}</p>`;
   if (items.length === 0) return `<p>${emptyText}</p>`;
   const entries = items.map((item) => `<li>${escapeHtml(item)}</li>`);
   return `<ul>\n${entries.join('\n')}\n</ul>`;
@@ -114,15 +115,21 @@ function renderResults(summary: ReportSummary): string {
   return renderSection('results', 'Results', `${categories}\n${hint}\n${activity}`);
 }
 
+/** The summary is read at runtime, so a list may be null or missing; that means unknown. */
+function toArray<T>(value: T[] | null | undefined): T[] | null {
+  return Array.isArray(value) ? value : null;
+}
+
 function renderFailures(summary: ReportSummary): string {
-  const items = summary.failures.map((f) => withEvidence(f.summary, f.event_id));
+  const items = toArray(summary.failures)?.map((f) => withEvidence(f.summary, f.event_id)) ?? null;
   return renderSection('failures', 'Failures', renderList(items, 'No failures recorded.'));
 }
 
 function renderGaps(summary: ReportSummary): string {
-  const items = summary.gaps.map((gap) =>
-    withEvidence(`${formatTimestamp(gap.from)} to ${formatTimestamp(gap.to)}`, gap.event_id),
-  );
+  const items =
+    toArray(summary.gaps)?.map((gap) =>
+      withEvidence(`${formatTimestamp(gap.from)} to ${formatTimestamp(gap.to)}`, gap.event_id),
+    ) ?? null;
   return renderSection('gaps', 'Gaps', renderList(items, 'No gaps recorded.'));
 }
 

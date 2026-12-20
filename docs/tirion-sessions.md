@@ -11,6 +11,7 @@ Common setup: Tirion 0.5.0.983 in WSL Ubuntu, provider `claude_code` (Claude Pro
 | 2026-12-20 | `sess_aff7bddfe06f5f29` | frontend/report-html | claude-sonnet-5-5 | [Report step 1](tirion-prompts/2026-12-20-report-step1.md) | Success in 51 s, 3 tool calls, 1 approval recorded (shell). Created `src/report/` and `test/report.test.ts` | $0.15 at list price, fully covered by the subscription |
 | 2026-12-20 | `sess_01488f7be8a0cb2c` | frontend/report-sections | claude-sonnet-5-5 | [Report step 2](tirion-prompts/2026-12-20-report-step2.md) | Success in 3 min 8 s, 7 tool calls, 0 approvals. Seven report sections, new helpers, tests | $0.30 at list price, fully covered by the subscription |
 | 2026-12-20 | `sess_01488f7be8a0cb2c` (resumed) | frontend/report-sections | claude-sonnet-5-5 | [Step 2 review fix](tirion-prompts/2026-12-20-report-step2-fix.md) | Success in 34 s, 4 tool calls. Unexpected `kind` now reads "Kind unknown" | $0.15 at list price, fully covered by the subscription |
+| 2026-12-20 | `sess_01488f7be8a0cb2c` (resumed) | frontend/report-sections | claude-sonnet-5-5 | [Code review fixes](tirion-prompts/2026-12-20-report-step2-fix2.md) | Success in 1 min 5 s, 10 tool calls. Null failures/gaps read "unknown"; timestamps need Z or an offset | $0.26 at list price, fully covered by the subscription |
 
 ## Review of `sess_aff7bddfe06f5f29`
 
@@ -23,4 +24,5 @@ Common setup: Tirion 0.5.0.983 in WSL Ubuntu, provider `claude_code` (Claude Pro
 - Claude Code read the diff. One finding: an unexpected `kind` value printed "undefined"; Tirion fixed it in the resumed session.
 - Checked after the run: `npm run typecheck` passed, `npm test` 62/62 passed, coverage of `src/report/` 100 % lines and branches, `npm run check:secrets` clean.
 - Sample pages checked in light and dark mode at desktop width and at 375 px, for a night run and a drill. Text contrast is at least 4.5:1 by the chosen colours.
+- Code review (/code-review, medium) on PR #11 found two bugs: null `failures`/`gaps` crashed the renderer, and timestamps without an offset were read as local time. Tirion fixed both in the resumed session; afterwards `npm test` 65/65 passed with 100 % coverage of `src/report/`.
 - Open: more space between the kind badge and the "Shift" heading; the two lists in "Results" have different label widths; evidence is shown as event ids, not yet as links.

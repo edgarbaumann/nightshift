@@ -22,9 +22,16 @@ export function formatUsd(value: number | null | undefined): string {
   return `$${value.toFixed(2)}`;
 }
 
-/** Formats an ISO instant as "YYYY-MM-DD HH:MM UTC"; a missing or unparsable value is "unknown". */
+/** ISO 8601 date-time with "Z" or an explicit offset; seconds and fractions are optional. */
+const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * Formats an ISO instant as "YYYY-MM-DD HH:MM UTC".
+ * A missing value, a value without "Z" or offset (it would be read as local time),
+ * non-ISO text or an invalid date is "unknown".
+ */
 export function formatTimestamp(iso: string | null | undefined): string {
-  if (iso === null || iso === undefined) return UNKNOWN;
+  if (typeof iso !== 'string' || !ISO_WITH_OFFSET.test(iso)) return UNKNOWN;
   const time = Date.parse(iso);
   if (Number.isNaN(time)) return UNKNOWN;
   return `${new Date(time).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
