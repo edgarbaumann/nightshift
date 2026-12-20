@@ -1,0 +1,17 @@
+# Tirion sessions (frontend)
+
+Every Tirion session for the frontend is listed here (competition rule R2: Tirion writes the code). Claude Code plans the task, starts Tirion headless, reviews the result and runs the checks; it does not edit Tirion's code. Raw logs and result files stay local under `.nightshift/tirion/` (gitignored).
+
+Common setup: Tirion 0.5.0.983 in WSL Ubuntu, provider `claude_code` (Claude Pro subscription), session cost cap $1.00 (`limits.session_cost_cap_usd`), headless flags as in `src/m2-process.ts` (`--mode build --access workspace --shell-sandbox required --no-subagents --no-memory-auto-save --max-model-requests 30 --timeout 900`), except `--prompt-permission-mode allow-and-record` instead of `fail-on-ask`, so each approval is allowed once and recorded.
+
+| Date (UTC) | Session | Branch | Model | Task | Result | Cost |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | none | frontend/report-html | none | [Report step 1](tirion-prompts/2026-12-20-report-step1.md) | Failed before start: no model profile configured | none |
+| 2026-12-20 | `sess_1c958a330cbaa13d` | frontend/report-html | claude-sonnet-5-5 | [Report step 1](tirion-prompts/2026-12-20-report-step1.md) | Failed: the provider refused the request (subscription not usable on that account); 0 tool calls | $0.00 |
+| 2026-12-20 | `sess_aff7bddfe06f5f29` | frontend/report-html | claude-sonnet-5-5 | [Report step 1](tirion-prompts/2026-12-20-report-step1.md) | Success in 51 s, 3 tool calls, 1 approval recorded (shell). Created `src/report/` and `test/report.test.ts` | $0.15 at list price, fully covered by the subscription |
+
+## Review of `sess_aff7bddfe06f5f29`
+
+- Checked by Claude Code after the run: `npm run typecheck` passed, `npm test` 42/42 passed, coverage of `src/report/` 100 % lines and branches, `npm run check:secrets` clean.
+- The sample page was checked in light and dark mode; missing counts show the text `unknown`.
+- Open for the next step: readable labels instead of field names, steps, failures, gaps and `next_action`, and the long `shift_id` wrapping in the heading.
