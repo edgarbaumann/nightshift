@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { closeSync, fsyncSync, lstatSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  closeSync, constants, fstatSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { renderWithNotices } from './html.js';
 import { renderReportMarkdown } from './markdown.js';
-import type { TimelineInput } from './prepare.js';
 import { parseEvents, parseSummary } from './parse.js';
 import type { ReportSummary } from './types.js';
 
@@ -23,8 +24,13 @@ type InputRead = { text: string } | { problem: 'missing' | 'unreadable' };
 
 function readInput(path: string): InputRead {
   try {
-    if (!lstatSync(path).isFile()) return { problem: 'unreadable' };
-    return { text: readFileSync(path, 'utf8') };
+    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      if (!fstatSync(fd).isFile()) return { problem: 'unreadable' };
+      return { text: readFileSync(fd, 'utf8') };
+    } finally {
+      closeSync(fd);
+    }
   } catch (error) {
     const missing = (error as NodeJS.ErrnoException).code === 'ENOENT';
     return { problem: missing ? 'missing' : 'unreadable' };
@@ -39,32 +45,31 @@ function problemNotice(file: string, problem: 'missing' | 'unreadable'): string 
   return problem === 'missing' ? `${file} not found.` : unreadableFileNotice(file);
 }
 
-/** Without a usable summary.json every value reads "unknown". */
-function loadSummary(runDir: string, notices: string[]): ReportSummary {
+export function loadSummary(runDir: string, notices: string[]): ReportSummary | null {
   const input = readInput(join(runDir, SUMMARY_FILE));
   if ('problem' in input) {
     notices.push(problemNotice(SUMMARY_FILE, input.problem));
-    return {} as ReportSummary;
+    return null;
   }
   const summary = parseSummary(input.text);
   if (summary === null) notices.push(unreadableFileNotice(SUMMARY_FILE));
-  return summary ?? ({} as ReportSummary);
+  return summary;
 }
 
-/** Without a usable events.jsonl there is no timeline ("unknown"). */
-function loadTimeline(runDir: string, notices: string[]): TimelineInput | undefined {
+export function loadEventsText(runDir: string, notices: string[]): string | undefined {
   const input = readInput(join(runDir, EVENTS_FILE));
   if ('problem' in input) {
     notices.push(problemNotice(EVENTS_FILE, input.problem));
     return undefined;
   }
-  return parseEvents(input.text);
+  return input.text;
 }
 
 function readInputs(runDir: string) {
   const notices: string[] = [];
-  const summary = loadSummary(runDir, notices);
-  const timeline = loadTimeline(runDir, notices);
+  const summary = loadSummary(runDir, notices) ?? ({} as ReportSummary);
+  const text = loadEventsText(runDir, notices);
+  const timeline = text === undefined ? undefined : parseEvents(text);
   return { summary, timeline, notices };
 }
 
@@ -92,6 +97,8 @@ function writeAtomically(target: string, runDir: string, content: string): void 
     rmSync(temporary, { force: true });
     throw error;
   }
+  const dir = openSync(runDir, 'r');
+  try { fsyncSync(dir); } finally { closeSync(dir); }
 }
 
 /**

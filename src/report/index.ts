@@ -6,6 +6,7 @@ export {
   formatTimestamp,
   formatUsd,
 } from './format.js';
+export { checkRunDirectory, runCheckCommand } from './check.js';
 export { renderReportHtml } from './html.js';
 export type { ReportOptions, TimelineInput } from './html.js';
 export { parseEvents, parseSummary } from './parse.js';

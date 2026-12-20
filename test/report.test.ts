@@ -91,8 +91,8 @@ describe('formatStep', () => {
     expect(formatStep(7, 'finalize')).toBe('step 7 of 7 · finalize');
   });
 
-  it('shows unknown for a missing step name', () => {
-    expect(formatStep(3, null)).toBe('step 3 of 7 · unknown');
+  it.each([null, '', 42, false])('shows unknown for step name %j', (name) => {
+    expect(formatStep(3, name)).toBe('step 3 of 7 · unknown');
   });
 
   it('shows unknown for invalid step numbers', () => {
@@ -497,7 +497,7 @@ describe('timeline', () => {
       attempt: '' as unknown as 'a1',
     });
     const section = timelineSection(renderWith([odd]));
-    expect(section).toContain('; unknown; task unknown; unknown; attempt unknown</li>');
+    expect(section).toContain('; unknown; task (no task ID); unknown; attempt unknown</li>');
     expect(section).not.toContain('undefined');
   });
 

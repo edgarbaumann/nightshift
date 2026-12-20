@@ -43,9 +43,13 @@ function section({ html, md }: ReturnType<typeof render>, title: string) {
 function expectEntries(title: string, expected: string[], log: unknown[] = events) {
   const { html, md } = section(render(log), title);
   expect(html).toMatch(/^<ul>\n/);
-  const items = [...html.matchAll(/<li>(.*?)<\/li>/g)].map(([, item]) => item.replace(/<[^>]+>/g, ''));
+  const items = html.split('\n').slice(1, -1).map((line) =>
+    line.split('<').map((part) => part.slice(part.indexOf('>') + 1)).join(''));
   expect(items).toEqual(expected);
-  const bullets = md.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
+  const bullets = md.split('[').map((part) => {
+    const link = part.indexOf('](#event-');
+    return link < 0 ? part : part.slice(0, link) + part.slice(part.indexOf(')', link) + 1);
+  }).join('').replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
   expect(bullets).toBe(expected.map((item) => `- ${item}`).join('\n'));
 }
 
@@ -99,7 +103,7 @@ describe('morning overview', () => {
     expectEntries('Tasks', [
       `Task B; step 7 of 7 · finalize; Reused (already done); gate: Accepted; revision: ${revision}; now: Finished (event end)`,
       'Task A; step 1 of 7 · prepare; Reused (already done); gate: unknown; revision: unknown (event other)',
-      'Task unknown; unknown; Needs a human; gate: unknown; revision: unknown (event missing)',
+      'Task (no task ID); unknown; Needs a human; gate: unknown; revision: unknown (event missing)',
     ]);
     const tasks = section(render(events), 'Tasks');
     expect(tasks.html).toContain('<a href="#event-end">event end</a>');
@@ -127,9 +131,9 @@ describe('morning overview', () => {
     ]);
   });
 
-  it('uses the preceding selected event and counts reuse from each restart onward', () => {
+  it('uses the preceding selected event and stops counting reuse at the next restart of that task', () => {
     expectEntries('Recovery', [
-      '2026-12-20 08:00 UTC; task B; step 2 of 7 · fix; previous Omega run: unknown; new Omega run: new; last event before restart: unknown; reused after restart: 2 (event start)',
+      '2026-12-20 08:00 UTC; task B; step 2 of 7 · fix; previous Omega run: unknown; new Omega run: new; last event before restart: unknown; reused after restart: 0 (event start)',
       '2026-12-20 08:07 UTC; task B; step 2 of 7 · fix; previous Omega run: new; new Omega run: unknown; last event before restart: 2026-12-20 08:05 UTC; reused after restart: 2 (event again)',
     ]);
     const recovery = section(render(events), 'Recovery');
@@ -140,12 +144,19 @@ describe('morning overview', () => {
   it('does not credit a task named unknown with reuse from unidentified events', () => {
     const report = render([
       { ...first, task_id: 'unknown' },
-      { event_id: 'orphan', outcome: 'reused' },
+      { event_id: 'orphan', process_change: true, outcome: 'reused' },
       { event_id: 'orphan2', task_id: 17, outcome: 'reused' },
     ]);
     expect(section(report, 'Recovery').md).toContain('reused after restart: 0');
     const tasks = section(report, 'Tasks').md;
-    expect(tasks.match(/^- Task unknown;/gm)).toHaveLength(2);
+    expect(tasks.match(/^- Task unknown;/gm)).toHaveLength(1);
+    expect(tasks).toContain('Task &#40;no task ID&#41;');
+    for (const title of ['Timeline', 'Recovery']) {
+      const { html, md } = section(report, title);
+      expect(html).toContain('task (no task ID);');
+      expect(md).toContain('task &#40;no task ID&#41;;');
+      for (const text of [html, md]) expect(text).toContain('task unknown;');
+    }
     expect(tasks).toContain('[event start](#event-1)');
     expect(tasks).toContain('[event orphan2](#event-3)');
   });

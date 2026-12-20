@@ -38,6 +38,7 @@ The exporter must not copy private paths, prompts, environment values or raw too
 
 - After the export: `node --import tsx scripts/morning-report-md.ts runs/<shift_id> > runs/<shift_id>/morning-report.md` and `node --import tsx scripts/morning-report.ts runs/<shift_id>`, or call `readMorningReportMarkdown` and `writeMorningReport` from `src/report/index.ts` at the end of the shift.
 - The Markdown command never overwrites an existing file by itself; the backend decides when the final snapshot is published (D-025).
+- Run `node --import tsx scripts/check-run.ts runs/<shift_id>` first; it must print `ok`.
 - Rendering always succeeds for incomplete input. Check the "Report input" block: any line there means the export does not match the contract.
 
 ## Housekeeping noticed during the check

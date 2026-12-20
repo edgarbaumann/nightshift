@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
+  fstatSync,
   fsyncSync,
   lstatSync,
   mkdirSync,
@@ -143,6 +144,20 @@ describe('writeMorningReport', () => {
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('events.jsonl could not be read.');
+  });
+
+  it('reads both inputs by descriptor and syncs the directory after publishing', () => {
+    writeValidInput();
+    vi.mocked(readFileSync).mockClear();
+    const synced: string[] = [];
+    vi.mocked(fsyncSync).mockImplementationOnce((fd) => {
+      if (fstatSync(fd).isFile()) synced.push('file');
+    }).mockImplementationOnce((fd) => {
+      if (fstatSync(fd).isDirectory() && existsSync(join(dir, 'morning-report.html'))) synced.push('directory');
+    });
+    writeMorningReport(dir);
+    expect.soft(vi.mocked(readFileSync).mock.calls.map(([fd]) => typeof fd)).toEqual(['number', 'number']);
+    expect(synced).toEqual(['file', 'directory']);
   });
 
   it('reports a read failure even when the input is a regular file', () => {

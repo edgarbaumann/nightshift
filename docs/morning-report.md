@@ -20,6 +20,10 @@ For a local Markdown preview in a **new** file, use the following command in Bas
 
 Check the command's exit status before using the preview. Rendering can succeed for incomplete input. Inspect the input warnings and unknown values before using any report as evidence.
 
+## Check an export
+
+`node --import tsx scripts/check-run.ts runs/<shift_id>` reads the two files and prints `ok` (exit 0) or one contract problem per line (exit 1). It never writes. Run it on every export before rendering the report; `checkRunDirectory(runDir)` returns the same result in code.
+
 ## Backend interface
 
 - Write `summary.json` and `events.jsonl` from the same finalized snapshot. Do not mix a deliberate restart drill with the night run. Keep both files unchanged during rendering.

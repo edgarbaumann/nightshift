@@ -34,6 +34,14 @@ const OUTCOME_LABELS: Record<string, string> = {
   unknown: 'Unknown',
 };
 
+export function isOutcome(value: string): boolean {
+  return Object.hasOwn(OUTCOME_LABELS, value);
+}
+
+export function isRevision(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-fA-F0-9]{40}$/.test(value);
+}
+
 function label(labels: Record<string, string>, key: unknown, fallback: string): string {
   return typeof key === 'string' && Object.hasOwn(labels, key) ? labels[key] : fallback;
 }
@@ -84,12 +92,12 @@ function evidence(value: unknown) {
 }
 
 function prepareEvent(event: ReportEvent) {
-  const step = formatStep(event.step, typeof event.step_name === 'string' ? event.step_name : null);
+  const step = formatStep(event.step, event.step_name);
   const previous = event.previous_omega_run_id;
   const timestamp = formatTimestamp(event.timestamp);
   // Keep the missing-ID group distinct from a real task whose name is "unknown".
   const taskId = typeof event.task_id === 'string' ? event.task_id : '';
-  const task = textOrUnknown(taskId);
+  const task = taskId || '(no task ID)';
   const details = [timestamp, `task ${task}`];
   if (step !== null) details.push(step);
   details.push(`attempt ${textOrUnknown(event.attempt)}`);
@@ -109,24 +117,30 @@ function prepareEvent(event: ReportEvent) {
     outcome: label(OUTCOME_LABELS, event.outcome, 'Unknown outcome'),
     details,
     evidence: evidence(event.evidence),
-    revision: typeof event.revision === 'string' && /^[a-fA-F0-9]{40}$/.test(event.revision) ? event.revision : null,
+    revision: isRevision(event.revision) ? event.revision : null,
   };
 }
 
 export type PreparedEvent = ReturnType<typeof prepareEvent>;
+
+interface Restart {
+  id: string;
+  text: string;
+  reused: number;
+}
 
 interface TaskProgress {
   latest: PreparedEvent;
   lastStep?: PreparedEvent;
   gate: string;
   revision: string;
-  reused: number;
+  restart?: Restart;
 }
 
 function recordProgress(tasks: Map<string, TaskProgress>, event: PreparedEvent): TaskProgress {
   let task = tasks.get(event.taskId);
   if (!task) {
-    task = { latest: event, gate: UNKNOWN, revision: UNKNOWN, reused: 0 };
+    task = { latest: event, gate: UNKNOWN, revision: UNKNOWN };
     tasks.set(event.taskId, task);
   }
   task.latest = event;
@@ -138,7 +152,7 @@ function recordProgress(tasks: Map<string, TaskProgress>, event: PreparedEvent):
 
 function summarizeEvents(events: PreparedEvent[]) {
   const tasks = new Map<string, TaskProgress>();
-  const restarts: { id: string; text: string; task: TaskProgress; reusedBefore: number }[] = [];
+  const restarts: Restart[] = [];
   let before = UNKNOWN;
   for (const event of events) {
     const task = recordProgress(tasks, event);
@@ -148,10 +162,11 @@ function summarizeEvents(events: PreparedEvent[]) {
         `previous Omega run: ${event.restart.previous}`, `new Omega run: ${event.restart.current}`,
         `last event before restart: ${before}`,
       ].join('; ');
-      // Snapshot before counting this event: the restart itself can be a reused step.
-      restarts.push({ id: event.id, text, task, reusedBefore: task.reused });
+      // Switch windows first: reuse on this event belongs to the new restart.
+      task.restart = { id: event.id, text, reused: 0 };
+      restarts.push(task.restart);
     }
-    if (event.outcomeKey === 'reused') task.reused++;
+    if (task.restart && event.outcomeKey === 'reused') task.restart.reused++;
     before = event.timestamp;
   }
 
@@ -169,9 +184,9 @@ function summarizeEvents(events: PreparedEvent[]) {
   return {
     needsHuman,
     tasks: taskEntries,
-    recovery: restarts.map(({ id, text, task, reusedBefore }) => ({
+    recovery: restarts.map(({ id, text, reused }) => ({
       id,
-      text: `${text}; reused after restart: ${task.reused - reusedBefore}`,
+      text: `${text}; reused after restart: ${reused}`,
     })),
   };
 }

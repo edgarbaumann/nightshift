@@ -1,6 +1,6 @@
 import type { ReportEvent, ReportSummary } from './types.js';
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
@@ -20,6 +20,15 @@ function parseJson(text: string): unknown {
   }
 }
 
+/** Preserve physical line numbers and incomplete objects for contract diagnostics. */
+export function* eventLines(jsonl: string) {
+  for (const [index, line] of stripBom(jsonl).split('\n').entries()) {
+    if (line.trim() === '') continue;
+    const value = parseJson(line);
+    yield { line: index + 1, event: isRecord(value) ? value : null };
+  }
+}
+
 export interface ParsedEvents {
   events: ReportEvent[];
   /** Number of non-blank lines that were skipped. */
@@ -34,11 +43,9 @@ export interface ParsedEvents {
 export function parseEvents(jsonl: string): ParsedEvents {
   const events: ReportEvent[] = [];
   let unreadable = 0;
-  for (const line of stripBom(jsonl).split('\n')) {
-    if (line.trim() === '') continue;
-    const value = parseJson(line);
-    if (isRecord(value) && typeof value.event_id === 'string') {
-      events.push(value as unknown as ReportEvent);
+  for (const { event } of eventLines(jsonl)) {
+    if (typeof event?.event_id === 'string') {
+      events.push(event as unknown as ReportEvent);
     } else {
       unreadable += 1;
     }
