@@ -407,7 +407,12 @@ describe('timeline', () => {
     const section = timelineSection(renderWith([makeEvent()], 3));
     expect(section).toContain('<p>3 event lines could not be read.</p>');
     expect(section.indexOf('could not be read')).toBeLessThan(section.indexOf('<ol>'));
-    expect(timelineSection(renderWith([], 1))).toContain('1 event lines could not be read.');
+  });
+
+  it('uses the singular for exactly one unreadable line', () => {
+    const section = timelineSection(renderWith([], 1));
+    expect(section).toContain('<p>1 event line could not be read.</p>');
+    expect(section).not.toContain('1 event lines');
   });
 
   it('lists one item per event, in order, with time, task, step, outcome and attempt', () => {

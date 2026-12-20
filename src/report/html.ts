@@ -297,11 +297,16 @@ function renderEventItem(event: ReportEvent, id: string): string {
   return `<li id="${id}">${eventParts(event).join('; ')}</li>`;
 }
 
+/** Says how many event lines were skipped; nothing for zero or an invalid count. */
+function renderUnreadableNotice(count: number): string {
+  if (!(count > 0)) return '';
+  return `<p>${count} event ${count === 1 ? 'line' : 'lines'} could not be read.</p>\n`;
+}
+
 function renderTimeline(input: TimelineInput | undefined, anchors: Anchors): string {
   const events = toArray(input?.events);
   if (events === null) return renderSection('timeline', 'Timeline', `<p>${UNKNOWN}</p>`);
-  const notice =
-    Number(input?.unreadable) > 0 ? `<p>${Number(input?.unreadable)} event lines could not be read.</p>\n` : '';
+  const notice = renderUnreadableNotice(Number(input?.unreadable));
   const list =
     events.length === 0
       ? '<p>No events recorded.</p>'
