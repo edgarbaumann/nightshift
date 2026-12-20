@@ -20,6 +20,8 @@ Original setup for steps 1 to 4: Tirion 0.5.0.983 in WSL Ubuntu, provider `claud
 | 2026-12-20 | `sess_062832cd8c372809` (resumed) | fix/report-input-integrity | gpt-6.3-astra | [Isolate shift evidence and validate values](tirion-prompts/2026-12-20-report-integrity.md) | Success. Exclude mixed evidence before assigning anchors, validate counts, dates and costs. | Subscription covered |
 | 2026-12-20 | `sess_062832cd8c372809` (resumed) | feat/report-markdown | gpt-6.3-astra | [Markdown handoff](tirion-prompts/2026-12-20-report-markdown.md) | Success. Shared report preparation, Markdown renderer and read-only CLI. | Subscription covered |
 | 2026-12-20 | `sess_68c18d07238dd617` | frontend/report-overview | gpt-6.3-astra | [Review fixes](tirion-prompts/2026-12-20-report-review-fixes.md) | First turn stopped after reading (low reasoning effort). Resumed with high effort: success in 6 min 10 s, 25 tool calls. Nine review findings and three maintainability items fixed test-first | $0.10 + $0.97 at list price, fully covered by the ChatGPT Plus subscription |
+| 2026-12-20 | `sess_68c18d07238dd617` (resumed) | frontend/report-overview | gpt-6.3-astra | [Report overview](tirion-prompts/2026-12-20-report-overview.md) | Success in 6 min 8 s, 19 tool calls. Headline, Tasks, Recovery, Tirion active span, two SonarQube items; 14 tests failed first | $1.01 at list price, fully covered by the ChatGPT Plus subscription |
+| 2026-12-20 | `sess_68c18d07238dd617` (resumed) | frontend/report-overview | gpt-6.3-astra | [Overview review fixes](tirion-prompts/2026-12-20-report-overview-fix.md) | Success in 3 min 11 s, 10 tool calls. Reuse counted from the restart event, needs-a-human per task, current task state; 9 tests failed first | $0.46 at list price, fully covered by the ChatGPT Plus subscription |
 
 ## Review of `sess_aff7bddfe06f5f29`
 
@@ -72,3 +74,10 @@ Original setup for steps 1 to 4: Tirion 0.5.0.983 in WSL Ubuntu, provider `claud
 - Tirion wrote 27 failing tests first, then fixed all nine and three SonarQube maintainability items. Changes stay in `src/report/` and `test/report*.test.ts`.
 - Checked by Claude Code afterwards: `npm run typecheck` and `npm run build` passed, whole suite 200/200, coverage of `src/report/` 100 % lines and branches, `npm run check:secrets` clean. The reproduction script now prints the event ID and SHA in HTML and `unknown` for every invalid value.
 - A local run of `eslint-plugin-sonarjs` (outside the repository) still flags the timestamp regex complexity (21 of 20) and `mkfifo` resolved through `PATH` in one test. Both go into the next Tirion task.
+
+## Review of the report overview
+
+- Claude Code read the diff: every new value is computed once in `prepare.ts`; both renderers only format and escape. The headline, Tasks and Recovery read `unknown` when the timeline is unknown, never `0`.
+- Claude Code rendered the synthetic examples and found three content problems: the first `reused` event after a restart was not counted, routine `blocked` publish events in offline mode would have counted as "needs a human", and a task whose latest event came after its last step hid its current state. Tirion fixed all three in the resumed session.
+- Checked by Claude Code afterwards: typecheck and build passed, whole suite 217/217, coverage of `src/report/` 100 % lines and branches, `npm run check:secrets` clean. Ten synthetic directories were rendered in both formats. The HTML pages were checked in the desktop app browser in light mode at 1366 and 820 px and dark mode at 375 px; none overflows horizontally at 375 px. The examples are not run evidence.
+- Local `eslint-plugin-sonarjs` still reports two backtracking regexes in `test/report-overview.test.ts` and one parameterized-test hint in `test/report.test.ts`. Both are test-only; SonarCloud analyzes `test/` as test code.

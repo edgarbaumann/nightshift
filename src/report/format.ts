@@ -23,7 +23,22 @@ export function formatUsd(value: number | null | undefined): string {
 }
 
 /** ISO 8601 date-time with "Z" or an explicit offset; seconds and fractions are optional. */
-const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+/** Validate the recorded calendar date and hour before Date can roll them forward. */
+export function parseTimestamp(iso: string | null | undefined): Date | null {
+  if (typeof iso !== 'string' || !ISO_DATE_TIME.test(iso) || Number(iso.slice(11, 13)) > 23) return null;
+  const date = iso.slice(0, 10);
+  if (new Date(date).getUTCDate() !== Number(date.slice(8))) return null;
+  const instant = new Date(iso);
+  const year = instant.getUTCFullYear();
+  return year >= 1970 && year <= 9999 ? instant : null;
+}
+
+export function formatInstant(instant: Date | null): string {
+  if (instant === null) return UNKNOWN;
+  return `${instant.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
 
 /**
  * Formats an ISO instant as "YYYY-MM-DD HH:MM UTC".
@@ -31,15 +46,7 @@ const ISO_WITH_OFFSET = /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):\d{2}(:\d{2}(\.\d+
  * non-ISO text or an invalid date is "unknown".
  */
 export function formatTimestamp(iso: string | null | undefined): string {
-  if (typeof iso !== 'string' || !ISO_WITH_OFFSET.test(iso)) return UNKNOWN;
-  // Check the date alone: Date.parse rolls excess days into the next month,
-  // and a valid offset can change the UTC day of the full timestamp.
-  const date = iso.slice(0, 10);
-  if (new Date(date).getUTCDate() !== Number(date.slice(8))) return UNKNOWN;
-  const instant = new Date(iso);
-  const year = instant.getUTCFullYear();
-  if (Number.isNaN(year) || year < 1970 || year > 9999) return UNKNOWN;
-  return `${instant.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  return formatInstant(parseTimestamp(iso));
 }
 
 /** Formats a step as "step n of 7 · <step_name>"; null for events outside the steps. */

@@ -86,7 +86,9 @@ describe('renderReportMarkdown', () => {
       'Failed test (event missing)', '08:01 UTC to 2026-02-01 08:02 UTC', 'First action: 2026-02-01 08:03 UTC',
       '### Event 1', '08:04 UTC', 'Needs a human', 'task tests', 'step 3 of 7 · test', 'attempt a2',
       'Process restarted; previous Omega run old', '`runs/test.patch`', revision]) expect(md).toContain(detail);
-    expect(md).not.toMatch(/before|after|Report input/i);
+    const recovery = 'last event before restart: unknown; reused after restart: 0';
+    expect(md).toContain(recovery);
+    expect(md.replace(recovery, '')).not.toMatch(/before|after|Report input/i);
   });
 
   it('filters before linking, keeps duplicate IDs distinct, and labels a clean drill', () => {

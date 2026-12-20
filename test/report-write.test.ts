@@ -135,7 +135,7 @@ describe('writeMorningReport', () => {
 
   it.skipIf(process.platform === 'win32')('does not block on a FIFO input', () => {
     writeInput('summary.json', JSON.stringify(SUMMARY));
-    execFileSync('mkfifo', [join(dir, 'events.jsonl')]);
+    execFileSync('/usr/bin/mkfifo', [join(dir, 'events.jsonl')]);
     // Bound a regression that would otherwise block the test worker in readFileSync.
     const result = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/morning-report-md.ts', dir], {
       encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL',

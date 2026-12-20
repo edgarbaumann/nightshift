@@ -1,5 +1,7 @@
 import { UNKNOWN } from './format.js';
-import { NO_EVENTS, NO_FAILURES, NO_GAPS, SUCCESS_HINT, copyNotices, prepareReport, statements } from './prepare.js';
+import {
+  NO_EVENTS, NO_FAILURES, NO_GAPS, NO_RESTARTS, NO_TASKS, SUCCESS_HINT, copyNotices, prepareReport, statements,
+} from './prepare.js';
 import type { PreparedEvent, PreparedReport, ReportOptions, Row, TimelineInput } from './prepare.js';
 import type { ReportSummary } from './types.js';
 
@@ -59,17 +61,19 @@ function rows(values: Row[]): string {
 export function renderReportMarkdown(summary: ReportSummary, timeline?: TimelineInput, options?: ReportOptions): string {
   const report = prepareReport(summary, timeline, copyNotices(options));
   // Numbered headings have predictable GitHub fragments even for duplicate or hostile event IDs.
-  const text = statements(summary, prose, (id) => {
+  const text = statements(summary, report.overview, prose, (id) => {
     const label = `event ${prose(id)}`;
     const index = report.first.get(id);
     return index === undefined ? label : `[${label}](#event-${index + 1})`;
   });
-  const blocks = ['# Nightshift morning report', `Shift: ${prose(report.shift)} · ${report.badge}`];
+  const blocks = ['# Nightshift morning report', `Shift: ${prose(report.shift)} · ${report.badge}`, report.headline];
   if (report.notices.length) blocks.push('## Report input', list(report.notices.map(prose), ''));
   blocks.push(
     '## Next action', text.next,
     '## Shift', rows(report.times),
     '## Results', rows(report.categories), SUCCESS_HINT, rows(report.activity),
+    '## Tasks', list(text.tasks, NO_TASKS),
+    '## Recovery', ...(report.drillNote ? [report.drillNote] : []), list(text.recovery, NO_RESTARTS),
     '## Failures', list(text.failures, NO_FAILURES),
     '## Gaps', list(text.gaps, NO_GAPS),
     '## Tirion activity', rows(text.tirion),

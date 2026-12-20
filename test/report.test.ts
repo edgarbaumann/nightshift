@@ -231,7 +231,7 @@ describe('renderReportHtml', () => {
 
   it('has every section heading, labelled and in order', () => {
     const html = renderReportHtml(makeSummary());
-    const headings = ['Next action', 'Results', 'Failures', 'Gaps', 'Tirion activity', 'Timeline', 'Cost'];
+    const headings = ['Next action', 'Results', 'Tasks', 'Recovery', 'Failures', 'Gaps', 'Tirion activity', 'Timeline', 'Cost'];
     let last = html.indexOf('Nightshift morning report');
     for (const [index, title] of headings.entries()) {
       const id = title.toLowerCase().replace(' ', '-');

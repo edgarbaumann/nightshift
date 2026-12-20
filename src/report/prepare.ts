@@ -1,5 +1,7 @@
-import { UNKNOWN, formatCount, formatDuration, formatStep, formatTimestamp, formatUsd } from './format.js';
-import type { ReportAction, ReportEvent, ReportSummary } from './types.js';
+import {
+  UNKNOWN, formatCount, formatDuration, formatInstant, formatStep, formatTimestamp, formatUsd, parseTimestamp,
+} from './format.js';
+import type { ReportEvent, ReportSummary } from './types.js';
 import type { ParsedEvents } from './parse.js';
 
 export type TimelineInput = ParsedEvents;
@@ -9,6 +11,8 @@ export interface ReportOptions {
 
 export type Row = [label: string, value: string];
 export const SUCCESS_HINT = 'Only “Confirmed fixed” counts as a maintenance success.';
+export const NO_TASKS = 'No tasks recorded.';
+export const NO_RESTARTS = 'No process restarts recorded.';
 export const NO_FAILURES = 'No failures recorded.';
 export const NO_GAPS = 'No gaps recorded.';
 export const NO_EVENTS = 'No events recorded.';
@@ -82,16 +86,26 @@ function evidence(value: unknown) {
 function prepareEvent(event: ReportEvent) {
   const step = formatStep(event.step, typeof event.step_name === 'string' ? event.step_name : null);
   const previous = event.previous_omega_run_id;
-  const details = [formatTimestamp(event.timestamp), `task ${textOrUnknown(event.task_id)}`];
+  const timestamp = formatTimestamp(event.timestamp);
+  // Keep the missing-ID group distinct from a real task whose name is "unknown".
+  const taskId = typeof event.task_id === 'string' ? event.task_id : '';
+  const task = textOrUnknown(taskId);
+  const details = [timestamp, `task ${task}`];
   if (step !== null) details.push(step);
   details.push(`attempt ${textOrUnknown(event.attempt)}`);
-  if (event.process_change === true) {
+  const restart = event.process_change === true
+    ? { previous: textOrUnknown(previous), current: textOrUnknown(event.omega_run_id) }
+    : null;
+  if (restart) {
     details.push('Process restarted');
     if (typeof previous === 'string' && previous !== '') details.push(`previous Omega run ${previous}`);
   }
   return {
     id: event.event_id,
     displayId: textOrUnknown(event.event_id),
+    taskId, task, timestamp, step, restart,
+    isGate: event.step === 6,
+    outcomeKey: event.outcome,
     outcome: label(OUTCOME_LABELS, event.outcome, 'Unknown outcome'),
     details,
     evidence: evidence(event.evidence),
@@ -101,6 +115,67 @@ function prepareEvent(event: ReportEvent) {
 
 export type PreparedEvent = ReturnType<typeof prepareEvent>;
 
+interface TaskProgress {
+  latest: PreparedEvent;
+  lastStep?: PreparedEvent;
+  gate: string;
+  revision: string;
+  reused: number;
+}
+
+function recordProgress(tasks: Map<string, TaskProgress>, event: PreparedEvent): TaskProgress {
+  let task = tasks.get(event.taskId);
+  if (!task) {
+    task = { latest: event, gate: UNKNOWN, revision: UNKNOWN, reused: 0 };
+    tasks.set(event.taskId, task);
+  }
+  task.latest = event;
+  if (event.step !== null && event.step !== UNKNOWN) task.lastStep = event;
+  if (event.isGate) task.gate = event.outcome;
+  if (event.revision) task.revision = event.revision;
+  return task;
+}
+
+function summarizeEvents(events: PreparedEvent[]) {
+  const tasks = new Map<string, TaskProgress>();
+  const restarts: { id: string; text: string; task: TaskProgress; reusedBefore: number }[] = [];
+  let before = UNKNOWN;
+  for (const event of events) {
+    const task = recordProgress(tasks, event);
+    if (event.restart) {
+      const text = [
+        event.timestamp, `task ${event.task}`, event.step ?? UNKNOWN,
+        `previous Omega run: ${event.restart.previous}`, `new Omega run: ${event.restart.current}`,
+        `last event before restart: ${before}`,
+      ].join('; ');
+      // Snapshot before counting this event: the restart itself can be a reused step.
+      restarts.push({ id: event.id, text, task, reusedBefore: task.reused });
+    }
+    if (event.outcomeKey === 'reused') task.reused++;
+    before = event.timestamp;
+  }
+
+  let needsHuman = 0;
+  const taskEntries = [];
+  for (const { latest, lastStep, gate, revision } of tasks.values()) {
+    if (latest.outcomeKey === 'blocked' || latest.outcomeKey === 'needs_human') needsHuman++;
+    const parts = [
+      `Task ${latest.task}`, lastStep?.step ?? UNKNOWN, (lastStep ?? latest).outcome,
+      `gate: ${gate}`, `revision: ${revision}`,
+    ];
+    if (lastStep && latest !== lastStep) parts.push(`now: ${latest.outcome}`);
+    taskEntries.push({ id: latest.id, text: parts.join('; ') });
+  }
+  return {
+    needsHuman,
+    tasks: taskEntries,
+    recovery: restarts.map(({ id, text, task, reusedBefore }) => ({
+      id,
+      text: `${text}; reused after restart: ${task.reused - reusedBefore}`,
+    })),
+  };
+}
+
 function entries<T extends object>(list: T[] | null, describe: (entry: T) => string): string[] | null {
   if (!Array.isArray(list)) return null;
   return list.map((entry) => (typeof entry === 'object' && entry !== null ? describe(entry) : UNKNOWN));
@@ -109,6 +184,7 @@ function entries<T extends object>(list: T[] | null, describe: (entry: T) => str
 /** Only the syntax for escaping a statement and linking its evidence varies by renderer. */
 export function statements(
   summary: ReportSummary,
+  overview: PreparedReport['overview'],
   escape: (text: string) => string,
   reference: (id: string) => string,
 ) {
@@ -116,16 +192,18 @@ export function statements(
     const title = escape(textOrUnknown(text));
     return typeof id === 'string' && id !== '' ? `${title} (${reference(id)})` : title;
   }
-  function action(value: ReportAction | null): string {
-    return describe(formatTimestamp(value?.timestamp), value?.event_id);
-  }
   const next = summary.next_action;
+  const first = parseTimestamp(summary.first_tirion_action?.timestamp);
+  const last = parseTimestamp(summary.last_tirion_action?.timestamp);
   const tirion: Row[] = [
-    ['First action', action(summary.first_tirion_action)],
-    ['Last action', action(summary.last_tirion_action)],
+    ['First action', describe(formatInstant(first), summary.first_tirion_action?.event_id)],
+    ['Last action', describe(formatInstant(last), summary.last_tirion_action?.event_id)],
+    ['Active span (first to last action)', first && last ? formatDuration(last.getTime() - first.getTime()) : UNKNOWN],
   ];
   return {
     next: describe(next?.text, next?.event_id),
+    tasks: overview?.tasks.map(({ text, id }) => describe(text, id)) ?? null,
+    recovery: overview?.recovery.map(({ text, id }) => describe(text, id)) ?? null,
     failures: entries(summary.failures, (f) => describe(f.summary, f.event_id)),
     gaps: entries(summary.gaps, (g) => describe(`${formatTimestamp(g.from)} to ${formatTimestamp(g.to)}`, g.event_id)),
     tirion,
@@ -150,11 +228,19 @@ export function prepareReport(summary: ReportSummary, timeline: TimelineInput | 
     ['Ended', formatTimestamp(summary.ended_at)],
     ['Duration', formatDuration(summary.duration_ms)],
   ];
+  const overview = events && summarizeEvents(events);
+  const fixed = formatCount(summary.confirmed_fixed);
+  const headline = [
+    `Confirmed fixed: ${fixed}`,
+    `Failures: ${formatCount(Array.isArray(summary.failures) ? summary.failures.length : null)}`,
+    `Process restarts: ${formatCount(overview?.recovery.length)}`,
+    `Needs a human: ${formatCount(overview?.needsHuman)}`,
+  ].join(' · ');
   const categories: Row[] = [
     ['Proposed', formatCount(summary.proposed)],
     ['Verified', formatCount(summary.verified)],
     ['Merged', formatCount(summary.merged)],
-    ['Confirmed fixed', formatCount(summary.confirmed_fixed)],
+    ['Confirmed fixed', fixed],
   ];
   const activity: Row[] = [
     ['Attempts', formatCount(summary.attempts)],
@@ -169,6 +255,8 @@ export function prepareReport(summary: ReportSummary, timeline: TimelineInput | 
   ];
   return {
     shift: textOrUnknown(summary.shift_id),
+    headline, overview,
+    drillNote: summary.kind === 'drill' ? 'This is the separate crash drill, not a night-run crash.' : null,
     badge: label(KIND_BADGES, summary.kind, 'Kind unknown'),
     times, categories, activity, cost, notices, events, first,
     unreadable: unreadableLinesNotice(input?.unreadable),

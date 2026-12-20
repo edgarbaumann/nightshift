@@ -1,5 +1,7 @@
 import { UNKNOWN, escapeHtml } from './format.js';
-import { NO_EVENTS, NO_FAILURES, NO_GAPS, SUCCESS_HINT, copyNotices, prepareReport, statements } from './prepare.js';
+import {
+  NO_EVENTS, NO_FAILURES, NO_GAPS, NO_RESTARTS, NO_TASKS, SUCCESS_HINT, copyNotices, prepareReport, statements,
+} from './prepare.js';
 import type { PreparedEvent, PreparedReport, ReportOptions, Row, TimelineInput } from './prepare.js';
 import type { ReportSummary } from './types.js';
 
@@ -75,6 +77,7 @@ function renderHeader(report: PreparedReport): string {
   return `<section aria-labelledby="report-title">
 <h1 id="report-title">Nightshift morning report</h1>
 <p class="shift-id">${escapeHtml(report.shift)}</p>
+<p>${report.headline}</p>
 <p class="badge">${report.badge}</p>
 <h2 id="shift-heading">Shift</h2>
 ${renderDl(report.times)}
@@ -118,17 +121,20 @@ export function renderReportHtml(summary: ReportSummary, timeline?: TimelineInpu
 export function renderWithNotices(summary: ReportSummary, timeline: TimelineInput | undefined, notices: string[]): string {
   const report = prepareReport(summary, timeline, notices);
   const anchors = assignAnchors(report.events ?? []);
-  const text = statements(summary, escapeHtml, (id) => {
+  const text = statements(summary, report.overview, escapeHtml, (id) => {
     const label = `event ${escapeHtml(id)}`;
     const index = report.first.get(id);
     return index === undefined ? label : `<a href="#${anchors[index]}">${label}</a>`;
   });
   const results = [renderDl(report.categories), `<p class="hint">${SUCCESS_HINT}</p>`, renderDl(report.activity)];
+  const drillNote = report.drillNote ? `<p>${report.drillNote}</p>\n` : '';
   const sections = [
     renderHeader(report),
     ...renderNotices(notices),
     renderSection('next-action', 'Next action', `<p>${text.next}</p>`),
     renderSection('results', 'Results', results.join('\n')),
+    renderSection('tasks', 'Tasks', renderList(text.tasks, NO_TASKS)),
+    renderSection('recovery', 'Recovery', drillNote + renderList(text.recovery, NO_RESTARTS)),
     renderSection('failures', 'Failures', renderList(text.failures, NO_FAILURES)),
     renderSection('gaps', 'Gaps', renderList(text.gaps, NO_GAPS)),
     renderSection('tirion-activity', 'Tirion activity', renderDlHtml(text.tirion)),

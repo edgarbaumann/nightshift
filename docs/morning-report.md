@@ -29,11 +29,17 @@ Check the command's exit status before using the preview. Rendering can succeed 
 
 ## Interpreting the report
 
+- The headline under the shift line counts confirmed fixes, failures, process restarts and tasks whose latest event is `needs_human` or `blocked`.
+- **Tasks** shows, per task, the last recorded step and outcome, the latest `step 6 of 7 · gate` outcome (the SonarQube decision), the latest full commit SHA and the current state when it differs.
+- **Recovery** lists every process restart with its time, step, both Omega run IDs, the last event before the restart and how many steps of that task were reused afterwards. A drill says so in the section.
+- **Active span** is the time between the first and last Tirion action in the summary. It does not prove that the run was unattended.
 - A shift ID is stable across a restart. A changed Omega run ID can indicate a new process. A change of shift ID is a different shift.
 - When shift IDs conflict, only events matching a known summary shift ID supply evidence. If there are multiple shifts but no usable summary ID, the timeline is unknown. A single-source legacy log can contain partial entries. Export a unique nonempty event ID and a shift ID on every line.
 - Counters come from the summary. Only `confirmed_fixed` counts as verified maintenance success. Missing or invalid counts are unknown. Zero is meaningful. A warning about excluded events requires an upstream review of the counters.
 - Keep the next action and failures in the summary for this draft. Their event IDs should exist in the log. Provide a sanitized HTTP(S) URL for a clickable external reference. Relative paths remain literal until the team agrees on the path base.
 - The [draft contract](https://github.com/edgarbaumann/nightshift/pull/8) has one revision per event. The Markdown view can display a valid revision. Before/after roles require an explicit backend decision. No revision pair is inferred. Markdown links to numbered events use GitHub-style heading anchors. On readers without these anchors, match the printed event IDs.
+
+See [the integration notes](report-integration.md) for the current backend state and proposed answers to the open contract questions.
 
 ## Recheck
 
