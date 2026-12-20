@@ -52,7 +52,23 @@ export interface ReportFailure {
   summary: string;
 }
 
-/** runs/<shift_id>/summary.json. Every count is a number or null (unknown). */
+/** Cost in US dollars; each number is null when unknown. */
+export interface ReportCost {
+  spent: number | null;
+  reserved_open: number | null;
+  budget: number | null;
+}
+
+export interface ReportNextAction {
+  text: string;
+  event_id: string;
+}
+
+/**
+ * runs/<shift_id>/summary.json. Every count is a number or null (unknown).
+ * The contract leaves open whether the backend writes the Tirion actions,
+ * next_action and cost_usd, so those may be null.
+ */
 export interface ReportSummary {
   shift_id: string;
   kind: 'night' | 'drill';
@@ -61,8 +77,8 @@ export interface ReportSummary {
   duration_ms: number | null;
   interventions: number | null;
   gaps: ReportGap[];
-  first_tirion_action: ReportAction;
-  last_tirion_action: ReportAction;
+  first_tirion_action: ReportAction | null;
+  last_tirion_action: ReportAction | null;
   attempts: number | null;
   checks: number | null;
   restarts: number | null;
@@ -71,5 +87,6 @@ export interface ReportSummary {
   merged: number | null;
   confirmed_fixed: number | null;
   failures: ReportFailure[];
-  next_action: { text: string; event_id: string };
+  cost_usd: ReportCost | null;
+  next_action: ReportNextAction | null;
 }
