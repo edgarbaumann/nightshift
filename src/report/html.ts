@@ -124,6 +124,21 @@ ${times}
 </section>`;
 }
 
+/** Options for `renderReportHtml`. */
+export interface ReportOptions {
+  /** Short plain-text notes about missing or unreadable input files; shown below the header. */
+  notices?: string[];
+}
+
+/** The "Report input" block; nothing is rendered without notices. */
+function renderNotices(notices: string[] | undefined): string[] {
+  if (!Array.isArray(notices) || notices.length === 0) return [];
+  const items = notices.map((notice) => `<li>${escapeHtml(String(notice))}</li>`);
+  return [
+    `<section aria-labelledby="report-input" role="status">\n<h2 id="report-input">Report input</h2>\n<ul>\n${items.join('\n')}\n</ul>\n</section>`,
+  ];
+}
+
 function renderNextAction(summary: ReportSummary, ref: EventRef): string {
   const next = summary.next_action;
   const text = next ? withEvidence(next.text, next.event_id, ref) : UNKNOWN;
@@ -273,11 +288,17 @@ function renderCost(summary: ReportSummary): string {
 /**
  * Renders the summary as one self-contained HTML document.
  * `timeline` holds the parsed events; without it the timeline is "unknown".
+ * `options.notices` are shown in a status block right below the header.
  */
-export function renderReportHtml(summary: ReportSummary, timeline?: TimelineInput): string {
+export function renderReportHtml(
+  summary: ReportSummary,
+  timeline?: TimelineInput,
+  options?: ReportOptions,
+): string {
   const ref = createEventRef(timeline);
   const sections = [
     renderHeader(summary),
+    ...renderNotices(options?.notices),
     renderNextAction(summary, ref),
     renderResults(summary),
     renderFailures(summary, ref),

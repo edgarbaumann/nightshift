@@ -1,0 +1,202 @@
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { renderReportHtml, runMorningReport, writeMorningReport } from '../src/report/index.js';
+import type { ReportSummary } from '../src/report/index.js';
+
+const SUMMARY = { shift_id: 'shift-42', kind: 'night' };
+const EVENT = { event_id: 'evt-7', outcome: 'finished', task_id: 'task-9' };
+
+let dir: string;
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'report-write-'));
+});
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true });
+});
+
+function writeInput(name: string, content: string): void {
+  writeFileSync(join(dir, name), content);
+}
+
+function writeValidInput(): void {
+  writeInput('summary.json', JSON.stringify(SUMMARY));
+  writeInput('events.jsonl', `${JSON.stringify(EVENT)}\n`);
+}
+
+function readReport(): string {
+  return readFileSync(join(dir, 'morning-report.html'), 'utf8');
+}
+
+function temporaryFiles(): string[] {
+  return readdirSync(dir).filter((name) => name.includes('.tmp-'));
+}
+
+function createOutput() {
+  const logs: string[] = [];
+  const errors: string[] = [];
+  return { logs, errors, log: (m: string) => logs.push(m), error: (m: string) => errors.push(m) };
+}
+
+describe('writeMorningReport', () => {
+  it('writes the page from valid input without a notice block', () => {
+    writeValidInput();
+    const result = writeMorningReport(dir);
+    expect(result).toEqual({ path: join(dir, 'morning-report.html'), notices: [] });
+    const html = readReport();
+    expect(html).toContain('shift-42');
+    expect(html).toContain('task-9');
+    expect(html).not.toContain('Report input');
+  });
+
+  it('reports a missing summary.json and shows unknown values', () => {
+    writeInput('events.jsonl', '');
+    const { notices } = writeMorningReport(dir);
+    expect(notices).toEqual(['summary.json not found.']);
+    const html = readReport();
+    expect(html).toContain('Report input');
+    expect(html).toContain('summary.json not found.');
+    expect(html).toContain('<p class="shift-id">unknown</p>');
+  });
+
+  it.each([
+    ['invalid JSON', 'not json'],
+    ['not an object', '[1, 2]'],
+  ])('reports a summary.json that is %s', (_name, content) => {
+    writeInput('summary.json', content);
+    writeInput('events.jsonl', '');
+    expect(writeMorningReport(dir).notices).toEqual(['summary.json could not be read.']);
+    expect(readReport()).toContain('summary.json could not be read.');
+  });
+
+  it('reports a summary.json that is a directory', () => {
+    mkdirSync(join(dir, 'summary.json'));
+    writeInput('events.jsonl', '');
+    expect(writeMorningReport(dir).notices).toEqual(['summary.json could not be read.']);
+  });
+
+  it('reports a missing events.jsonl and shows an unknown timeline', () => {
+    writeInput('summary.json', JSON.stringify(SUMMARY));
+    expect(writeMorningReport(dir).notices).toEqual(['events.jsonl not found.']);
+    const html = readReport();
+    expect(html).toContain('events.jsonl not found.');
+    expect(html).toContain('shift-42');
+    expect(html).not.toContain('No events recorded.');
+  });
+
+  it('reports an events.jsonl that is a directory', () => {
+    writeInput('summary.json', JSON.stringify(SUMMARY));
+    mkdirSync(join(dir, 'events.jsonl'));
+    expect(writeMorningReport(dir).notices).toEqual(['events.jsonl could not be read.']);
+  });
+
+  it('treats an empty events.jsonl as an empty timeline', () => {
+    writeInput('summary.json', JSON.stringify(SUMMARY));
+    writeInput('events.jsonl', '');
+    expect(writeMorningReport(dir).notices).toEqual([]);
+    expect(readReport()).toContain('No events recorded.');
+  });
+
+  it('reports both problems and still writes the page', () => {
+    expect(writeMorningReport(dir).notices).toEqual(['summary.json not found.', 'events.jsonl not found.']);
+    expect(existsSync(join(dir, 'morning-report.html'))).toBe(true);
+  });
+
+  it('replaces an existing report and leaves no temporary file', () => {
+    writeValidInput();
+    writeInput('morning-report.html', 'old content');
+    writeMorningReport(dir);
+    expect(readReport()).toContain('shift-42');
+    expect(temporaryFiles()).toEqual([]);
+    expect(readdirSync(dir).sort()).toEqual(['events.jsonl', 'morning-report.html', 'summary.json']);
+  });
+
+  it('throws and removes the temporary file when the target cannot be replaced', () => {
+    writeValidInput();
+    mkdirSync(join(dir, 'morning-report.html'));
+    expect(() => writeMorningReport(dir)).toThrow();
+    expect(temporaryFiles()).toEqual([]);
+  });
+
+  it('throws when the run directory does not exist', () => {
+    expect(() => writeMorningReport(join(dir, 'missing'))).toThrow();
+    expect(readdirSync(dir)).toEqual([]);
+  });
+});
+
+describe('renderReportHtml notices', () => {
+  const summary = SUMMARY as unknown as ReportSummary;
+
+  it('escapes notices and places the block between header and next action', () => {
+    const html = renderReportHtml(summary, undefined, { notices: ['<b>"x" & y</b>'] });
+    expect(html).toContain('<li>&lt;b&gt;');
+    expect(html).not.toContain('<b>"x"');
+    expect(html).toContain('role="status"');
+    const positions = ['report-title', 'Report input', 'Next action'].map((text) => html.indexOf(text));
+    expect(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect(positions).not.toContain(-1);
+  });
+
+  it('is unchanged without notices', () => {
+    const timeline = { events: [], unreadable: 0 };
+    const plain = renderReportHtml(summary, timeline);
+    expect(renderReportHtml(summary, timeline, undefined)).toBe(plain);
+    expect(renderReportHtml(summary, timeline, {})).toBe(plain);
+    expect(renderReportHtml(summary, timeline, { notices: [] })).toBe(plain);
+    expect(plain).not.toContain('Report input');
+  });
+});
+
+describe('runMorningReport', () => {
+  it.each([[[]], [['a', 'b']]])('prints the usage line for %j', (args) => {
+    const out = createOutput();
+    expect(runMorningReport(args, out)).toBe(2);
+    expect(out.errors).toEqual(['Usage: morning-report <run-dir>']);
+    expect(out.logs).toEqual([]);
+  });
+
+  it('fails for a missing directory', () => {
+    const out = createOutput();
+    const missing = join(dir, 'nope');
+    expect(runMorningReport([missing], out)).toBe(1);
+    expect(out.errors).toEqual([`Run directory not found: ${missing}`]);
+  });
+
+  it('fails for a file instead of a directory', () => {
+    writeInput('file.txt', 'x');
+    const out = createOutput();
+    const file = join(dir, 'file.txt');
+    expect(runMorningReport([file], out)).toBe(1);
+    expect(out.errors).toEqual([`Run directory not found: ${file}`]);
+  });
+
+  it('logs the written path and one line per notice', () => {
+    writeInput('events.jsonl', '');
+    const out = createOutput();
+    expect(runMorningReport([dir], out)).toBe(0);
+    expect(out.logs).toEqual([
+      `Morning report written: ${join(dir, 'morning-report.html')}`,
+      'summary.json not found.',
+    ]);
+    expect(out.errors).toEqual([]);
+  });
+
+  it('prints a short error when the page cannot be written', () => {
+    mkdirSync(join(dir, 'morning-report.html'));
+    const out = createOutput();
+    expect(runMorningReport([dir], out)).toBe(1);
+    expect(out.errors).toEqual(['Morning report could not be written.']);
+    expect(out.logs).toEqual([]);
+  });
+});
+
+describe('scripts/morning-report.ts', () => {
+  it('does not run on import', async () => {
+    const before = process.exitCode;
+    await import('../scripts/morning-report.js');
+    expect(process.exitCode).toBe(before);
+  });
+});
