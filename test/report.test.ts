@@ -8,6 +8,7 @@ import {
   formatUsd,
   renderReportHtml,
 } from '../src/report/index.js';
+import { parseSummary } from '../src/report/index.js';
 import type { ReportEvent, ReportSummary } from '../src/report/index.js';
 
 function makeEvent(overrides: Partial<ReportEvent> = {}): ReportEvent {
@@ -328,6 +329,31 @@ describe('renderReportHtml', () => {
     const html = renderReportHtml(makeSummary({ shift_id: '<script>alert(1)</script>' }));
     expect(html).not.toContain('<script>');
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+  });
+
+  it('renders a summary without shift_id and shows it as unknown', () => {
+    const parsed = parseSummary('{"kind":"night"}');
+    expect(parsed).not.toBeNull();
+    const html = renderReportHtml(parsed as ReportSummary);
+    expect(html).toContain('<p class="shift-id">unknown</p>');
+    expect(html).toContain('<title>Nightshift report unknown</title>');
+    for (const shiftId of [null, 42, '']) {
+      const odd = renderReportHtml(makeSummary({ shift_id: shiftId as unknown as string }));
+      expect(odd).toContain('<p class="shift-id">unknown</p>');
+      expect(odd).toContain('<title>Nightshift report unknown</title>');
+    }
+  });
+
+  it('turns non-object failure and gap entries into "unknown" items next to valid ones', () => {
+    const html = renderReportHtml(
+      makeSummary({
+        failures: [null, { event_id: 'e5', summary: 'Tests failed' }, 'x'] as unknown as ReportSummary['failures'],
+        gaps: [42, { from: '2026-01-01T01:00:00Z', to: '2026-01-01T02:30:00Z', event_id: 'e6' }] as unknown as ReportSummary['gaps'],
+      }),
+    );
+    expect(html).toContain('<li>unknown</li>\n<li>Tests failed (event e5)</li>\n<li>unknown</li>');
+    expect(html).toContain('<li>unknown</li>\n<li>2026-01-01 01:00 UTC to 2026-01-01 02:30 UTC (event e6)</li>');
+    expect(html).not.toContain('recorded.');
   });
 
   it('escapes odd count values', () => {

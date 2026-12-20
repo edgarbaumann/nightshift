@@ -13,6 +13,7 @@ Common setup: Tirion 0.5.0.983 in WSL Ubuntu, provider `claude_code` (Claude Pro
 | 2026-12-20 | `sess_01488f7be8a0cb2c` (resumed) | frontend/report-sections | claude-sonnet-5-5 | [Step 2 review fix](tirion-prompts/2026-12-20-report-step2-fix.md) | Success in 34 s, 4 tool calls. Unexpected `kind` now reads "Kind unknown" | $0.15 at list price, fully covered by the subscription |
 | 2026-12-20 | `sess_01488f7be8a0cb2c` (resumed) | frontend/report-sections | claude-sonnet-5-5 | [Code review fixes](tirion-prompts/2026-12-20-report-step2-fix2.md) | Success in 1 min 5 s, 10 tool calls. Null failures/gaps read "unknown"; timestamps need Z or an offset | $0.26 at list price, fully covered by the subscription |
 | 2026-12-20 | `sess_f3e0929e30daae13` | frontend/report-timeline | claude-sonnet-5-5 | [Report step 3](tirion-prompts/2026-12-20-report-step3.md) | Success in 2 min 57 s, 13 tool calls. Input parsing, timeline, evidence links, layout fixes | $0.45 at list price, fully covered by the subscription |
+| 2026-12-20 | `sess_f3e0929e30daae13` (resumed) | frontend/report-timeline | claude-sonnet-5-5 | [Code review fixes](tirion-prompts/2026-12-20-report-step3-fix.md) | Success in 41 s, 4 tool calls. Non-string shift_id and non-object list entries read "unknown" | $0.24 at list price, fully covered by the subscription |
 
 ## Review of `sess_aff7bddfe06f5f29`
 
@@ -33,3 +34,4 @@ Common setup: Tirion 0.5.0.983 in WSL Ubuntu, provider `claude_code` (Claude Pro
 - Claude Code read the diff: inputs are escaped everywhere, links are created only for http(s) evidence and for events present on the page.
 - Checked after the run: `npm run typecheck` passed, `npm test` 95/95 passed, coverage of `src/report/` 100 % lines and branches, `npm run check:secrets` clean.
 - Sample page with a restart, an unreadable line and both kinds of evidence checked in light mode on desktop and dark mode at 375 px; no horizontal overflow (page and list fit within 375 px).
+- Code review (/code-review, medium) on PR #12 found two crashes: a non-string `shift_id` and a non-object entry in `failures`/`gaps`. Tirion fixed both in the resumed session; afterwards `npm test` 97/97 passed with 100 % coverage of `src/report/`.

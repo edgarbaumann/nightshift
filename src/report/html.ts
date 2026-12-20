@@ -117,7 +117,7 @@ function renderHeader(summary: ReportSummary): string {
   ]);
   return `<section aria-labelledby="report-title">
 <h1 id="report-title">Nightshift morning report</h1>
-<p class="shift-id">${escapeHtml(summary.shift_id)}</p>
+<p class="shift-id">${escapeHtml(textOrUnknown(summary.shift_id))}</p>
 <p class="badge">${kindBadge(summary.kind)}</p>
 <h2 id="shift-heading">Shift</h2>
 ${times}
@@ -152,16 +152,20 @@ function toArray<T>(value: T[] | null | undefined): T[] | null {
   return Array.isArray(value) ? value : null;
 }
 
+/** Describes each list entry; an entry that is not an object is "unknown". A missing list is null. */
+function describeEntries<T>(list: T[] | null | undefined, describe: (entry: T) => string): string[] | null {
+  return toArray(list)?.map((entry) => (typeof entry === 'object' && entry !== null ? describe(entry) : UNKNOWN)) ?? null;
+}
+
 function renderFailures(summary: ReportSummary, ref: EventRef): string {
-  const items = toArray(summary.failures)?.map((f) => withEvidence(f.summary, f.event_id, ref)) ?? null;
+  const items = describeEntries(summary.failures, (f) => withEvidence(f.summary, f.event_id, ref));
   return renderSection('failures', 'Failures', renderList(items, 'No failures recorded.'));
 }
 
 function renderGaps(summary: ReportSummary, ref: EventRef): string {
-  const items =
-    toArray(summary.gaps)?.map((gap) =>
-      withEvidence(`${formatTimestamp(gap.from)} to ${formatTimestamp(gap.to)}`, gap.event_id, ref),
-    ) ?? null;
+  const items = describeEntries(summary.gaps, (gap) =>
+    withEvidence(`${formatTimestamp(gap.from)} to ${formatTimestamp(gap.to)}`, gap.event_id, ref),
+  );
   return renderSection('gaps', 'Gaps', renderList(items, 'No gaps recorded.'));
 }
 
@@ -288,7 +292,7 @@ export function renderReportHtml(summary: ReportSummary, timeline?: TimelineInpu
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Nightshift report ${escapeHtml(summary.shift_id)}</title>
+<title>Nightshift report ${escapeHtml(textOrUnknown(summary.shift_id))}</title>
 <style>${CSS}</style>
 </head>
 <body>
