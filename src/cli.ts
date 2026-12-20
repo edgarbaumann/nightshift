@@ -11,11 +11,17 @@ import { runItem, StubWorker } from './workflow.js';
 import { runShift } from './shift.js';
 import { runChronoShift } from './chrono-shift.js';
 import { morningReport } from './shift-report.js';
+import { exportShift } from './shift-export.js';
 
 const tasks = ['task-one', 'task-two'];
 
 export async function runCli(args: string[]) {
   const [command, flag, id, drill, ...rest] = args;
+  if (command === 'export') {
+    if (flag !== '--id' || !id || drill !== undefined) throw Error('Usage: nightshift export --id <shift>');
+    console.log(exportShift(id));
+    return;
+  }
   if (command === 'shift' || command === 'report') {
     const chronoMode = command === 'shift' && (drill === '--chrono-local' || drill === '--chrono-azure' || drill === '--chrono-azure-probe')
       ? drill === '--chrono-local' ? 'chrono-local' : drill === '--chrono-azure' ? 'chrono-azure' : 'chrono-azure-probe'
