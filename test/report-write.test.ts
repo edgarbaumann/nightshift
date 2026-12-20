@@ -68,6 +68,34 @@ describe('writeMorningReport', () => {
     expect(html).not.toContain('Report input');
   });
 
+  it('reports excluded events once in the page, writer result and command output', () => {
+    writeInput('summary.json', JSON.stringify({ ...SUMMARY, next_action: { text: 'Review', event_id: 'check' } }));
+    writeInput('events.jsonl', [
+      '{"event_id":"check","shift_id":"other","process_change":true}',
+      'broken',
+      '{"event_id":"foreign-id","shift_id":"other","task_id":"foreign-task","evidence":"foreign.patch"}',
+    ].join('\n'));
+    const { path, notices } = writeMorningReport(dir);
+    expect(notices).toEqual([expect.stringContaining('Excluded 2 events')]);
+    const html = readReport();
+    expect(html.split(`<li>${notices[0]}</li>`)).toHaveLength(2);
+    expect(html).toContain('<p>Review (event check)</p>');
+    expect(html).toContain('1 event line could not be read.');
+    expect(html).not.toMatch(/foreign|Process restarted|No events recorded/);
+    const out = createOutput();
+    expect(runMorningReport([dir], out)).toBe(0);
+    expect(out.logs).toEqual([`Morning report written: ${path}`, ...notices]);
+  });
+
+  it('keeps the missing-summary notice alongside the ambiguous timeline warning', () => {
+    writeInput('events.jsonl', '{"event_id":"a","shift_id":"one"}\n{"event_id":"b","shift_id":"two"}');
+    const { notices } = writeMorningReport(dir);
+    expect(notices).toEqual(['summary.json not found.', expect.stringContaining('multiple shifts')]);
+    const html = readReport();
+    expect(html).toContain(`<li>${notices[1]}</li>`);
+    expect(html).not.toContain('<ol>');
+  });
+
   it('reports a missing summary.json and shows unknown values', () => {
     writeInput('events.jsonl', '');
     const { notices } = writeMorningReport(dir);

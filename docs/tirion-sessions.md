@@ -2,7 +2,7 @@
 
 Every Tirion session for the frontend is listed here (competition rule R2: Tirion writes the code). Claude Code plans the task, starts Tirion headless, reviews the result and runs the checks; it does not edit Tirion's code. Raw logs and result files stay local under `.nightshift/tirion/` (gitignored).
 
-Common setup: Tirion 0.5.0.983 in WSL Ubuntu, provider `claude_code` (Claude Pro subscription), session cost cap $1.00 (`limits.session_cost_cap_usd`), headless flags as in `src/m2-process.ts` (`--mode build --access workspace --shell-sandbox required --no-subagents --no-memory-auto-save --max-model-requests 30 --timeout 900`), except `--prompt-permission-mode allow-and-record` instead of `fail-on-ask`, so each approval is allowed once and recorded.
+Original setup for steps 1 to 4: Tirion 0.5.0.983 in WSL Ubuntu, provider `claude_code` (Claude Pro subscription), session cost cap $1.00 (`limits.session_cost_cap_usd`), headless flags as in `src/m2-process.ts` (`--mode build --access workspace --shell-sandbox required --no-subagents --no-memory-auto-save --max-model-requests 30 --timeout 900`), except `--prompt-permission-mode allow-and-record` instead of `fail-on-ask`, so each approval is allowed once and recorded.
 
 | Date (UTC) | Session | Branch | Model | Task | Result | Cost |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -17,6 +17,7 @@ Common setup: Tirion 0.5.0.983 in WSL Ubuntu, provider `claude_code` (Claude Pro
 | 2026-12-20 | `sess_062832cd8c372809` | frontend/report-write | claude-sonnet-5-5 | [Report step 4](tirion-prompts/2026-12-20-report-step4.md) | Success in 1 min 39 s, 7 tool calls, 0 approvals. `writeMorningReport` and `runMorningReport`, script `scripts/morning-report.ts`, input notices in the page | $0.21 at list price, fully covered by the subscription |
 | 2026-12-20 | `sess_062832cd8c372809` (resumed) | frontend/report-write | claude-sonnet-5-5 | [Code review fixes](tirion-prompts/2026-12-20-report-step4-fix.md) | Success in 1 min 53 s, 11 tool calls. Missing text and event ids read "unknown", unique anchor ids, byte-order mark stripped, temporary file opened with `wx` | $0.33 at list price, fully covered by the subscription |
 | 2026-12-20 | `sess_062832cd8c372809` (resumed) | frontend/report-write | claude-sonnet-5-5 | [Singular text fix](tirion-prompts/2026-12-20-report-step4-fix2.md) | Success in 44 s, 3 tool calls. "1 event line could not be read." for exactly one line | $0.20 at list price, fully covered by the subscription |
+| 2026-12-20 | `sess_062832cd8c372809` (resumed) | fix/report-input-integrity | gpt-6.3-astra | [Isolate shift evidence and validate values](tirion-prompts/2026-12-20-report-integrity.md) | Success. Exclude mixed evidence before assigning anchors, validate counts, dates and costs. | Subscription covered |
 
 ## Review of `sess_aff7bddfe06f5f29`
 
@@ -48,3 +49,9 @@ Common setup: Tirion 0.5.0.983 in WSL Ubuntu, provider `claude_code` (Claude Pro
 - Code review (/code-review, medium) on PR #13 found four problems: missing text or event ids printed "undefined", sanitized anchor ids could collide so links jumped to the wrong event, a UTF-8 byte-order mark made the input unreadable, and the temporary file write followed a pre-existing symlink. Tirion fixed all four in the resumed session; afterwards `npm run typecheck` passed, `npm test` 138/138 passed (whole suite) with 100 % coverage of `src/report/`, `npm run check:secrets` clean.
 - The singular "1 event line could not be read." was fixed in a further resumed session; afterwards `npm run typecheck` passed, `npm test` 139/139 passed, coverage of `src/report/` 100 %, `npm run check:secrets` clean.
 - Open: the backend still has to call this from its planned `report` command (or the shift runner) once `runs/<shift_id>/` is written.
+
+## Review of the input integrity fix
+
+- Resumed the step 4 session with the ChatGPT subscription profile in the same workspace. Required shell sandbox, no subagents or network tool approval. No additional dependencies.
+- The new assertions expose 20 failures on the previous implementation in the two affected test files. Report tests passed 131/131 after the fix. The complete coverage run passed 161/161, with all lines and branches in src/report covered. Typecheck, build and the secret hygiene check passed.
+- Seven synthetic directories were tested with the real report command. In the collision case the evidence link now targets the night task. The normal night, drill and genuine restart pages remained byte-identical. Checked light and dark at widths 375, 820 and 1366 in Edge. No examples were used as live run evidence.

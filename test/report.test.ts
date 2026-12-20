@@ -69,7 +69,12 @@ describe('formatCount', () => {
     expect(formatCount(undefined)).toBe('unknown');
   });
 
+  it.each([-1, 0.5, Number.MAX_SAFE_INTEGER + 1, NaN, Infinity, true, false, '12'])('rejects %s as a count', (value) => {
+    expect(formatCount(value as number)).toBe('unknown');
+  });
+
   it('keeps 0 as "0"', () => {
+    expect(formatCount(Number.MAX_SAFE_INTEGER)).toBe('9007199254740991');
     expect(formatCount(0)).toBe('0');
     expect(formatCount(12)).toBe('12');
   });
@@ -129,6 +134,10 @@ describe('formatUsd', () => {
     }
   });
 
+  it('rejects negative costs before rounding', () => {
+    expect(formatUsd(-0.001)).toBe('unknown');
+  });
+
   it('formats two decimals and keeps 0 as $0.00', () => {
     expect(formatUsd(0.15)).toBe('$0.15');
     expect(formatUsd(0)).toBe('$0.00');
@@ -148,6 +157,21 @@ describe('formatTimestamp', () => {
       expect(formatTimestamp(value)).toBe('unknown');
     }
     expect(formatTimestamp(42 as unknown as string)).toBe('unknown');
+  });
+
+  it.each([
+    '2026-02-31T12:00:00Z',
+    '2026-02-29T00:15:00+02:00',
+    '1900-02-29T12:00Z',
+    '2026-04-31T01:00:00.500-03:00',
+    '2026-01-01T25:00Z',
+  ])('rejects invalid input before UTC conversion: %s', (value) => {
+    expect(formatTimestamp(value)).toBe('unknown');
+  });
+
+  it('validates leap days in the input calendar rather than the resulting UTC date', () => {
+    expect(formatTimestamp('2000-02-29T00:15:30.123+02:00')).toBe('2000-02-28 22:15 UTC');
+    expect(formatTimestamp('2024-02-29T23:59-01:00')).toBe('2024-03-01 00:59 UTC');
   });
 
   it('accepts optional seconds and fractions and converts offsets to UTC', () => {
@@ -356,9 +380,15 @@ describe('renderReportHtml', () => {
     expect(html).not.toContain('recorded.');
   });
 
-  it('escapes odd count values', () => {
-    const html = renderReportHtml(makeSummary({ merged: '<b>' as unknown as number }));
-    expect(html).toContain('<dt>Merged</dt><dd>&lt;b&gt;</dd>');
+  it('shows invalid counts, costs and dates as unknown instead of echoing or normalizing them', () => {
+    const summary = parseSummary(JSON.stringify({
+      merged: '<b>', restarts: false, checks: '0', started_at: '2026-02-31T12:00:00Z', cost_usd: { spent: -1 },
+    }));
+    const html = renderReportHtml(summary as ReportSummary);
+    for (const label of ['Merged', 'Restarts', 'Checks', 'Started', 'Spent']) {
+      expect(html).toContain(`<dt>${label}</dt><dd>unknown</dd>`);
+    }
+    expect(html).not.toContain('<b>');
   });
 
   it('escapes hostile text in next_action, failures and event ids', () => {
@@ -547,6 +577,71 @@ describe('timeline', () => {
     );
     expect(section).not.toContain('<img');
     expect(section).toContain('task &lt;img src=x onerror=alert(1)&gt;;');
+  });
+});
+
+describe('shift evidence', () => {
+  const night = makeSummary({
+    shift_id: 'EXAMPLE-night',
+    restarts: 0,
+    next_action: { text: 'Review', event_id: 'check' },
+  });
+  const check = makeEvent({
+    shift_id: night.shift_id, event_id: 'check', task_id: 'EXAMPLE-night-task', step: 3, step_name: 'test',
+  });
+  const drill = makeEvent({
+    ...check, shift_id: 'EXAMPLE-drill', task_id: 'EXAMPLE-drill-task', process_change: true, evidence: 'drill.patch',
+  });
+
+  it('filters a drill before assigning the shared anchor and keeps the remaining order', () => {
+    const last = makeEvent({ ...check, event_id: 'last', task_id: 'last-task' });
+    const html = renderWith([drill, check, last], 2, night);
+    expect(html).not.toMatch(/EXAMPLE-drill|drill\.patch|Process restarted/);
+    expect(html).toContain('<dt>Restarts</dt><dd>0</dd>');
+    expect(html).toContain('<p>Review (<a href="#event-check">event check</a>)</p>');
+    expect(html).toMatch(/<li id="event-check">[^\n]*EXAMPLE-night-task.*<\/li>\n<li id="event-last">/);
+    expect(html).toContain('Report input');
+    expect(html).toContain('Excluded 1 event');
+    expect(html).toContain('2 event lines could not be read.');
+  });
+
+  it('requires an exact shift match for a disputed id, even with an older unidentified entry', () => {
+    const legacy = makeEvent({ ...check, shift_id: ' ', task_id: 'unidentified' });
+    const padded = makeEvent({ ...check, shift_id: ` ${night.shift_id}`, task_id: 'padded' });
+    const html = renderWith([legacy, padded, check], 0, night);
+    expect(html).not.toContain('padded');
+    expect(html).toContain('href="#event-check"');
+    expect(html).toMatch(/<li id="event-check">[^\n]*EXAMPLE-night-task/);
+  });
+
+  it('does not use legacy evidence when all identified events conflict', () => {
+    const html = renderWith([drill, makeEvent({ ...check, shift_id: '' })], 1, night);
+    expect(html).toContain('<p>Review (event check)</p>');
+    expect(html).toContain('<h2 id="timeline">Timeline</h2>\n<p>unknown</p>');
+    expect(html).toContain('1 event line could not be read.');
+    expect(html).not.toMatch(/No events recorded|<ol>|drill\.patch/);
+  });
+
+  it('does not pick a shift when the summary id is blank', () => {
+    const html = renderWith([check, drill], 0, makeSummary({ shift_id: '  ' }));
+    expect(html).toContain('multiple shifts');
+    expect(html).toContain('<h2 id="timeline">Timeline</h2>\n<p>unknown</p>');
+    expect(html).not.toMatch(/EXAMPLE-|No events recorded|Process restarted/);
+  });
+
+  it('keeps single-source partial logs, genuine restarts and the drill label', () => {
+    const restart = makeEvent({ ...check, process_change: true, previous_omega_run_id: 'old', omega_run_id: 'new' });
+    const legacy = makeEvent({ ...check, shift_id: '', event_id: 'partial' });
+    for (const summary of [night, makeSummary({ shift_id: '' })]) {
+      const html = renderWith([restart, legacy], 0, summary);
+      expect(html).toContain('Process restarted; previous Omega run old');
+      expect(html).toContain('id="event-partial"');
+      expect(html).not.toContain('Report input');
+    }
+    const html = renderWith([drill], 0, makeSummary({ kind: 'drill', shift_id: drill.shift_id }));
+    expect(html).toContain('Crash drill (test, not a night-run crash)');
+    expect(html).toContain('EXAMPLE-drill-task');
+    expect(html).not.toContain('Report input');
   });
 });
 

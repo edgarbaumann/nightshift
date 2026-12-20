@@ -47,6 +47,28 @@ export interface TimelineInput {
   unreadable: number;
 }
 
+function hasShiftId(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '';
+}
+
+/** Keep partial logs intact unless there is evidence of more than one shift. */
+function selectEvents(shiftId: string, events: ReportEvent[], notices: string[]): ReportEvent[] | null {
+  const shifts = new Set(events.map((event) => event.shift_id).filter(hasShiftId));
+  const identified = hasShiftId(shiftId);
+  if (identified) shifts.add(shiftId);
+  if (shifts.size <= 1) return events;
+
+  // Once sources conflict, an unidentified entry cannot safely supply evidence either.
+  if (!identified) {
+    notices.push(`Excluded ${events.length} events: multiple shifts and no summary shift ID.`);
+    return null;
+  }
+  const matching = events.filter((event) => event.shift_id === shiftId);
+  const excluded = events.length - matching.length;
+  notices.push(`Excluded ${excluded} ${excluded === 1 ? 'event' : 'events'} without a matching shift ID.`);
+  return matching.length === 0 ? null : matching;
+}
+
 /** Renders "event <id>" as trusted HTML: a link when the event is on the page, else plain text. */
 type EventRef = (eventId: string) => string;
 
@@ -62,10 +84,10 @@ interface Anchors {
 }
 
 /** Sanitized ids can collide, and event ids can repeat; every item still gets its own id. */
-function assignAnchors(input: TimelineInput | undefined): Anchors {
+function assignAnchors(events: ReportEvent[]): Anchors {
   const used = new Set<string>();
   const first = new Map<unknown, string>();
-  const ids = (toArray(input?.events) ?? []).map((event, index) => {
+  const ids = events.map((event, index) => {
     const base = eventAnchor(String(event.event_id));
     let id = base;
     let suffix = index;
@@ -166,8 +188,8 @@ export interface ReportOptions {
 }
 
 /** The "Report input" block; nothing is rendered without notices. */
-function renderNotices(notices: string[] | undefined): string[] {
-  if (!Array.isArray(notices) || notices.length === 0) return [];
+function renderNotices(notices: string[]): string[] {
+  if (notices.length === 0) return [];
   const items = notices.map((notice) => `<li>${escapeHtml(String(notice))}</li>`);
   return [
     `<section aria-labelledby="report-input" role="status">\n<h2 id="report-input">Report input</h2>\n<ul>\n${items.join('\n')}\n</ul>\n</section>`,
@@ -303,10 +325,9 @@ function renderUnreadableNotice(count: number): string {
   return `<p>${count} event ${count === 1 ? 'line' : 'lines'} could not be read.</p>\n`;
 }
 
-function renderTimeline(input: TimelineInput | undefined, anchors: Anchors): string {
-  const events = toArray(input?.events);
-  if (events === null) return renderSection('timeline', 'Timeline', `<p>${UNKNOWN}</p>`);
-  const notice = renderUnreadableNotice(Number(input?.unreadable));
+function renderTimeline(events: ReportEvent[] | null, unreadable: number, anchors: Anchors): string {
+  const notice = renderUnreadableNotice(unreadable);
+  if (events === null) return renderSection('timeline', 'Timeline', `<p>${UNKNOWN}</p>${notice}`);
   const list =
     events.length === 0
       ? '<p>No events recorded.</p>'
@@ -334,17 +355,26 @@ export function renderReportHtml(
   timeline?: TimelineInput,
   options?: ReportOptions,
 ): string {
-  const anchors = assignAnchors(timeline);
+  const notices = Array.isArray(options?.notices) ? [...options.notices] : [];
+  return renderWithNotices(summary, timeline, notices);
+}
+
+/** The writer collects input warnings in the same list that the page displays. */
+export function renderWithNotices(summary: ReportSummary, timeline: TimelineInput | undefined, notices: string[]): string {
+  const input = toArray(timeline?.events);
+  const events = input === null ? null : selectEvents(summary.shift_id, input, notices);
+  const unreadable = input === null ? 0 : Number(timeline?.unreadable);
+  const anchors = assignAnchors(events ?? []);
   const ref = createEventRef(anchors);
   const sections = [
     renderHeader(summary),
-    ...renderNotices(options?.notices),
+    ...renderNotices(notices),
     renderNextAction(summary, ref),
     renderResults(summary),
     renderFailures(summary, ref),
     renderGaps(summary, ref),
     renderTirionActivity(summary, ref),
-    renderTimeline(timeline, anchors),
+    renderTimeline(events, unreadable, anchors),
     renderCost(summary),
   ];
   return `<!DOCTYPE html>

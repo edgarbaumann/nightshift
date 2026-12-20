@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { closeSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { renderReportHtml } from './html.js';
+import { renderWithNotices } from './html.js';
 import type { TimelineInput } from './html.js';
 import { parseEvents, parseSummary } from './parse.js';
 import type { ReportSummary } from './types.js';
@@ -88,7 +88,7 @@ export function writeMorningReport(runDir: string): { path: string; notices: str
   const summary = loadSummary(runDir, notices);
   const timeline = loadTimeline(runDir, notices);
   const path = join(runDir, REPORT_FILE);
-  writeAtomically(path, runDir, renderReportHtml(summary, timeline, { notices }));
+  writeAtomically(path, runDir, renderWithNotices(summary, timeline, notices));
   return { path, notices };
 }
 
