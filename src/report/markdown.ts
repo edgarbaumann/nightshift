@@ -24,23 +24,25 @@ function code(text: string): string {
   return `${fence}${pad}${value}${pad}${fence}`;
 }
 
-function evidenceLink(url: URL): string {
-  // URL serialization handles controls and spaces; also protect Markdown delimiters and entities.
-  const href = url.href.replace(/[!()`\\]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
-    .replaceAll('&', '&amp;');
-  return `[evidence](${href})`;
+function evidenceLink(href: string): string {
+  // Protect link delimiters, escapes, entities and image openers, not ordinary punctuation.
+  const destination = href.replaceAll('&', '&amp;').replaceAll('\\', '\\\\')
+    .replaceAll('(', '%28').replaceAll(')', '%29').replaceAll('![', '&#33;[');
+  return `[evidence](${destination})`;
 }
 
 function renderEvent(event: PreparedEvent, index: number): string {
-  const id = typeof event.id === 'string' && event.id !== '' ? prose(event.id) : UNKNOWN;
-  const parts = [`ID: ${id}`, `**${event.outcome}**`, ...event.details.map(prose)];
-  if (event.evidence) parts.push(event.evidence.url ? evidenceLink(event.evidence.url) : code(event.evidence.text));
+  const parts = [`ID: ${prose(event.displayId)}`, `**${event.outcome}**`, ...event.details.map(prose)];
+  if (event.evidence) parts.push(event.evidence.href ? evidenceLink(event.evidence.href) : code(event.evidence.text));
   if (event.revision) parts.push(`commit ${code(event.revision)}`);
   return `### Event ${index + 1}\n\n${parts.join('; ')}`;
 }
 
 function timelineBody({ events, unreadable }: PreparedReport): string {
-  const body = events === null ? UNKNOWN : events.map(renderEvent).join('\n\n') || NO_EVENTS;
+  let body: string;
+  if (events === null) body = UNKNOWN;
+  else if (events.length === 0) body = NO_EVENTS;
+  else body = events.map(renderEvent).join('\n\n');
   return unreadable ? `${unreadable}\n\n${body}` : body;
 }
 

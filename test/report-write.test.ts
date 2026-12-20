@@ -1,5 +1,7 @@
+import { execFileSync, spawnSync } from 'node:child_process';
 import {
   existsSync,
+  fsyncSync,
   lstatSync,
   mkdirSync,
   mkdtempSync,
@@ -14,6 +16,11 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderReportHtml, runMorningReport, writeMorningReport } from '../src/report/index.js';
 import type { ReportSummary } from '../src/report/index.js';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return { ...fs, fsyncSync: vi.fn(fs.fsyncSync), readFileSync: vi.fn(fs.readFileSync) };
+});
 
 // A fixed suffix makes the temporary file name predictable, so a test can plant a symlink there.
 vi.mock('node:crypto', async (importOriginal) => ({
@@ -116,6 +123,35 @@ describe('writeMorningReport', () => {
     expect(readReport()).toContain('summary.json could not be read.');
   });
 
+  it('rejects symlinks for both inputs without following their targets', () => {
+    writeValidInput();
+    const run = join(dir, 'run');
+    mkdirSync(run);
+    for (const name of ['summary.json', 'events.jsonl']) symlinkSync(join(dir, name), join(run, name));
+    const result = writeMorningReport(run);
+    expect(result.notices).toEqual(['summary.json could not be read.', 'events.jsonl could not be read.']);
+    expect(readFileSync(result.path, 'utf8')).not.toMatch(/shift-42|task-9/);
+  });
+
+  it.skipIf(process.platform === 'win32')('does not block on a FIFO input', () => {
+    writeInput('summary.json', JSON.stringify(SUMMARY));
+    execFileSync('mkfifo', [join(dir, 'events.jsonl')]);
+    // Bound a regression that would otherwise block the test worker in readFileSync.
+    const result = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/morning-report-md.ts', dir], {
+      encoding: 'utf8', timeout: 3000, killSignal: 'SIGKILL',
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain('events.jsonl could not be read.');
+  });
+
+  it('reports a read failure even when the input is a regular file', () => {
+    writeValidInput();
+    vi.mocked(readFileSync).mockImplementationOnce(() => { throw new Error('read failed'); });
+    expect(writeMorningReport(dir).notices).toEqual(['summary.json could not be read.']);
+    expect(readReport()).toContain('task-9');
+  });
+
   it('reports a summary.json that is a directory', () => {
     mkdirSync(join(dir, 'summary.json'));
     writeInput('events.jsonl', '');
@@ -156,6 +192,15 @@ describe('writeMorningReport', () => {
     expect(readReport()).toContain('shift-42');
     expect(temporaryFiles()).toEqual([]);
     expect(readdirSync(dir).sort()).toEqual(['events.jsonl', 'morning-report.html', 'summary.json']);
+  });
+
+  it('keeps the previous report if syncing the temporary file fails', () => {
+    writeValidInput();
+    writeInput('morning-report.html', 'old content');
+    vi.mocked(fsyncSync).mockImplementationOnce(() => { throw new Error('sync failed'); });
+    expect(() => writeMorningReport(dir)).toThrow('sync failed');
+    expect(readReport()).toBe('old content');
+    expect(temporaryFiles()).toEqual([]);
   });
 
   it('throws and removes the temporary file when the target cannot be replaced', () => {

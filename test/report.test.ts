@@ -120,7 +120,12 @@ describe('formatDuration', () => {
     }
   });
 
+  it.each([1.5, Number.MAX_SAFE_INTEGER + 1, 1e300])('rejects invalid milliseconds: %s', (ms) => {
+    expect(formatDuration(ms)).toBe('unknown');
+  });
+
   it('formats hours and minutes', () => {
+    expect(formatDuration(Number.MAX_SAFE_INTEGER)).toBe('2501999792 h 59 min');
     expect(formatDuration(22_320_000)).toBe('6 h 12 min');
     expect(formatDuration(59_000)).toBe('0 h 0 min');
     expect(formatDuration(0)).toBe('0 h 0 min');
@@ -138,7 +143,12 @@ describe('formatUsd', () => {
     expect(formatUsd(-0.001)).toBe('unknown');
   });
 
+  it.each([Number.MAX_SAFE_INTEGER + 1, 1e21])('rejects excessive costs: %s', (amount) => {
+    expect(formatUsd(amount)).toBe('unknown');
+  });
+
   it('formats two decimals and keeps 0 as $0.00', () => {
+    expect(formatUsd(Number.MAX_SAFE_INTEGER)).toBe('$9007199254740991.00');
     expect(formatUsd(0.15)).toBe('$0.15');
     expect(formatUsd(0)).toBe('$0.00');
     expect(formatUsd(12)).toBe('$12.00');
@@ -165,8 +175,23 @@ describe('formatTimestamp', () => {
     '1900-02-29T12:00Z',
     '2026-04-31T01:00:00.500-03:00',
     '2026-01-01T25:00Z',
+    '2026-12-20T24:00Z',
+    '2026-12-20T24:00:00.000+01:00',
+    '2026-12-20T24:30Z',
+    '2026-12-20T23:59:60Z',
   ])('rejects invalid input before UTC conversion: %s', (value) => {
     expect(formatTimestamp(value)).toBe('unknown');
+  });
+
+  it.each(['0000-01-01T00:00+01:00', '1970-01-01T00:00+00:01', '9999-12-31T23:59-01:00'])(
+    'rejects dates outside 1970–9999 after UTC conversion: %s', (iso) => {
+      expect(formatTimestamp(iso)).toBe('unknown');
+    },
+  );
+
+  it('accepts both ends of the UTC year range', () => {
+    expect(formatTimestamp('1969-12-31T23:00-01:00')).toBe('1970-01-01 00:00 UTC');
+    expect(formatTimestamp('9999-12-31T23:59Z')).toBe('9999-12-31 23:59 UTC');
   });
 
   it('validates leap days in the input calendar rather than the resulting UTC date', () => {
@@ -452,7 +477,7 @@ describe('timeline', () => {
     expect(section.match(/<li /g)).toHaveLength(2);
     expect(section.indexOf('id="event-b"')).toBeLessThan(section.indexOf('id="event-a"'));
     expect(section).toContain(
-      '<li id="event-b"><strong>Finished</strong>; 2026-01-01 00:00 UTC; task task-1; step 2 of 7 · fix; attempt a1</li>',
+      '<li id="event-b">ID: b; <strong>Finished</strong>; 2026-01-01 00:00 UTC; task task-1; step 2 of 7 · fix; attempt a1</li>',
     );
     expect(section).toContain('<strong>Failed</strong>');
     expect(section).toContain('attempt a2');
@@ -518,19 +543,34 @@ describe('timeline', () => {
     expect(items[2]).not.toContain('previous Omega run');
   });
 
+  it('prints the escaped ID first and a valid commit after evidence', () => {
+    const revision = 'Ab09'.repeat(10);
+    const section = timelineSection(renderWith([
+      makeEvent({ event_id: '<a&b>', revision, evidence: 'diff.patch' }),
+      makeEvent({ event_id: undefined, revision: 'g'.repeat(40) }),
+      makeEvent({ event_id: '', revision: revision.slice(1) }),
+    ]));
+    expect(section).toContain('id="event-_a_b_">ID: &lt;a&amp;b&gt;; <strong>Finished</strong>');
+    expect(section).toContain(`<code>diff.patch</code>; commit <code>${revision}</code></li>`);
+    expect(section.match(/commit /g)).toHaveLength(1);
+    expect(section.match(/ID: unknown;/g)).toHaveLength(2);
+  });
+
   it('makes event ids safe for the id attribute', () => {
     const hostile = ['a b"<x>&', 'ok-1_2.3', 'ä/#?'];
     const section = timelineSection(renderWith(hostile.map((event_id) => makeEvent({ event_id }))));
     expect(section).toContain('id="event-a_b__x__"');
     expect(section).toContain('id="event-ok-1_2.3"');
     expect(section).toContain('id="event-____"');
-    expect(section).not.toMatch(/id="[^"]*[^A-Za-z0-9_."=-][^"]*"/);
+    for (const [, id] of section.matchAll(/id="([^"]*)"/g)) {
+      expect(id).toMatch(/^[A-Za-z0-9_.-]+$/);
+    }
     expect(section).not.toContain('<x>');
   });
 
   it('links evidence only for http and https URLs', () => {
     const link = timelineSection(renderWith([makeEvent({ evidence: 'https://example.com/a?x=1&y="2"' })]));
-    expect(link).toContain('<a href="https://example.com/a?x=1&amp;y=&quot;2&quot;" rel="noopener noreferrer">evidence</a>');
+    expect(link).toContain('<a href="https://example.com/a?x=1&amp;y=%222%22" rel="noopener noreferrer">evidence</a>');
     expect(timelineSection(renderWith([makeEvent({ evidence: 'http://example.com/d' })]))).toContain(
       '<a href="http://example.com/d"',
     );
@@ -605,20 +645,21 @@ describe('shift evidence', () => {
     expect(html).toContain('2 event lines could not be read.');
   });
 
-  it('requires an exact shift match for a disputed id, even with an older unidentified entry', () => {
+  it('treats padded IDs as one shift and keeps older unidentified entries', () => {
     const legacy = makeEvent({ ...check, shift_id: ' ', task_id: 'unidentified' });
     const padded = makeEvent({ ...check, shift_id: ` ${night.shift_id}`, task_id: 'padded' });
     const html = renderWith([legacy, padded, check], 0, night);
-    expect(html).not.toContain('padded');
+    expect(html).not.toContain('Excluded');
     expect(html).toContain('href="#event-check"');
-    expect(html).toMatch(/<li id="event-check">[^\n]*EXAMPLE-night-task/);
+    expect(html).toMatch(/<li id="event-check">[^\n]*unidentified/);
+    expect(html).toMatch(/<li id="event-check-1">[^\n]*padded/);
+    expect(html).toMatch(/<li id="event-check-2">[^\n]*EXAMPLE-night-task/);
   });
 
   it('does not use legacy evidence when all identified events conflict', () => {
     const html = renderWith([drill, makeEvent({ ...check, shift_id: '' })], 1, night);
     expect(html).toContain('<p>Review (event check)</p>');
-    expect(html).toContain('<h2 id="timeline">Timeline</h2>\n<p>unknown</p>');
-    expect(html).toContain('1 event line could not be read.');
+    expect(html).toContain('<h2 id="timeline">Timeline</h2>\n<p>1 event line could not be read.</p>\n<p>unknown</p>');
     expect(html).not.toMatch(/No events recorded|<ol>|drill\.patch/);
   });
 

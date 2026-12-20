@@ -19,6 +19,7 @@ Original setup for steps 1 to 4: Tirion 0.5.0.983 in WSL Ubuntu, provider `claud
 | 2026-12-20 | `sess_062832cd8c372809` (resumed) | frontend/report-write | claude-sonnet-5-5 | [Singular text fix](tirion-prompts/2026-12-20-report-step4-fix2.md) | Success in 44 s, 3 tool calls. "1 event line could not be read." for exactly one line | $0.20 at list price, fully covered by the subscription |
 | 2026-12-20 | `sess_062832cd8c372809` (resumed) | fix/report-input-integrity | gpt-6.3-astra | [Isolate shift evidence and validate values](tirion-prompts/2026-12-20-report-integrity.md) | Success. Exclude mixed evidence before assigning anchors, validate counts, dates and costs. | Subscription covered |
 | 2026-12-20 | `sess_062832cd8c372809` (resumed) | feat/report-markdown | gpt-6.3-astra | [Markdown handoff](tirion-prompts/2026-12-20-report-markdown.md) | Success. Shared report preparation, Markdown renderer and read-only CLI. | Subscription covered |
+| 2026-12-20 | `sess_68c18d07238dd617` | frontend/report-overview | gpt-6.3-astra | [Review fixes](tirion-prompts/2026-12-20-report-review-fixes.md) | First turn stopped after reading (low reasoning effort). Resumed with high effort: success in 6 min 10 s, 25 tool calls. Nine review findings and three maintainability items fixed test-first | $0.10 + $0.97 at list price, fully covered by the ChatGPT Plus subscription |
 
 ## Review of `sess_aff7bddfe06f5f29`
 
@@ -64,3 +65,10 @@ Original setup for steps 1 to 4: Tirion 0.5.0.983 in WSL Ubuntu, provider `claud
 - The script is exercised in subprocesses. Vitest's LCOV file records no coverage for the Markdown entry script itself. Independent CLI checks verified a valid directory (0), two invalid paths (1), missing or extra arguments (2), and a silent import. The Markdown command left its input directory unchanged.
 - Verified 16 fields in both outputs for each of nine synthetic cases. The original seven HTML outputs matched the reviewed fix byte for byte. The two additional cases covered the seven-step recovery drill and a malformed step name that previously stopped rendering. Checked links and layout across three widths and two color schemes. Thirteen adversarial text examples parsed without unintended HTML, images or links under CommonMark.
 - Markdown internal links rely on GitHub-style heading anchors. The backend still owns input generation and saving the final snapshot. See [the handoff](morning-report.md).
+
+## Review of the review fixes (`sess_68c18d07238dd617`)
+
+- An independent read-only review of `d8608c2` and `81fb665` found no injection in HTML or Markdown, but nine real problems, each reproduced with a scratch script: HTML hid event IDs and commit SHAs that Markdown printed, Markdown crashed on a non-string notice, out-of-range years and `T24:00` produced wrong dates, huge numbers printed in exponent form, a FIFO input blocked the renderer and symlinked inputs were followed, a padded summary shift ID excluded every event, the unreadable-line notice was ordered differently, and evidence URLs differed between the formats.
+- Tirion wrote 27 failing tests first, then fixed all nine and three SonarQube maintainability items. Changes stay in `src/report/` and `test/report*.test.ts`.
+- Checked by Claude Code afterwards: `npm run typecheck` and `npm run build` passed, whole suite 200/200, coverage of `src/report/` 100 % lines and branches, `npm run check:secrets` clean. The reproduction script now prints the event ID and SHA in HTML and `unknown` for every invalid value.
+- A local run of `eslint-plugin-sonarjs` (outside the repository) still flags the timestamp regex complexity (21 of 20) and `mkfifo` resolved through `PATH` in one test. Both go into the next Tirion task.

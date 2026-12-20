@@ -27,6 +27,55 @@ function log(...entries: unknown[]) {
 }
 
 describe('renderReportMarkdown', () => {
+  it('renders non-string notices as text without mutating the input', () => {
+    const options = { notices: [42] };
+    expect(renderReportHtml(summary, log(event), options)).toContain('<li>42</li>');
+    expect(renderReportMarkdown(summary, log(event), options)).toContain('## Report input\n\n- 42');
+    expect(options.notices).toEqual([42]);
+  });
+
+  it('matches trimmed string IDs but excludes non-strings in a mixed log', () => {
+    const padded = { ...summary, shift_id: ' 42 ' };
+    const timeline = log(
+      { ...event, shift_id: '42' }, { ...event, shift_id: '\t42', event_id: 'second' },
+      { ...event, shift_id: 42, event_id: 'numeric' }, { ...event, shift_id: 'other', event_id: 'foreign' },
+    );
+    for (const render of [renderReportHtml, renderReportMarkdown]) {
+      const report = render(padded, timeline);
+      expect(report).toContain('ID: check');
+      expect(report).toContain('ID: second');
+      expect(report).toContain('Excluded 2 events');
+      expect(report).not.toMatch(/numeric|foreign/);
+    }
+  });
+
+  it('puts unreadable lines before an unknown timeline in Markdown', () => {
+    const timeline = parseEvents('broken\n{"event_id":"a","shift_id":"other"}');
+    expect(renderReportMarkdown(summary, timeline)).toContain('## Timeline\n\n1 event line could not be read.\n\nunknown');
+  });
+
+  it.each([1.5, Number.MAX_SAFE_INTEGER + 1, Infinity, -1, '2'])('ignores invalid unreadable counts: %s', (value) => {
+    const timeline = { events: [], unreadable: value as number };
+    for (const render of [renderReportHtml, renderReportMarkdown]) {
+      expect(render(summary, timeline)).not.toContain('could not be read');
+    }
+  });
+
+  it('uses the same normalized evidence destination and preserves ordinary punctuation', () => {
+    const timeline = log({ ...event, evidence: 'HTTPS://EXAMPLE.ORG:443/a/../b c!x?q="hi"&z=2' });
+    const href = 'https://example.org/b%20c!x?q=%22hi%22&amp;z=2';
+    expect.soft(renderReportHtml(summary, timeline)).toContain(`href="${href}"`);
+    expect(renderReportMarkdown(summary, timeline)).toContain(`[evidence](${href})`);
+  });
+
+  it.each(['https://name@example.org/', 'http://:pass@example.org/'])(
+    'shows evidence containing credentials as literal code: %s', (evidence) => {
+      const timeline = log({ ...event, evidence });
+      expect.soft(renderReportHtml(summary, timeline)).toContain(`<code>${evidence}</code>`);
+      expect(renderReportMarkdown(summary, timeline)).toContain('`' + evidence + '`');
+    },
+  );
+
   it('aligns the summary with HTML and links statements to a real restart', () => {
     const md = renderReportMarkdown(summary, log(event));
     const html = renderReportHtml(summary);

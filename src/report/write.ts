@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { closeSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, fsyncSync, lstatSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderWithNotices } from './html.js';
 import { renderReportMarkdown } from './markdown.js';
@@ -23,6 +23,7 @@ type InputRead = { text: string } | { problem: 'missing' | 'unreadable' };
 
 function readInput(path: string): InputRead {
   try {
+    if (!lstatSync(path).isFile()) return { problem: 'unreadable' };
     return { text: readFileSync(path, 'utf8') };
   } catch (error) {
     const missing = (error as NodeJS.ErrnoException).code === 'ENOENT';
@@ -30,12 +31,12 @@ function readInput(path: string): InputRead {
   }
 }
 
-function unreadableNotice(file: string): string {
+function unreadableFileNotice(file: string): string {
   return `${file} could not be read.`;
 }
 
 function problemNotice(file: string, problem: 'missing' | 'unreadable'): string {
-  return problem === 'missing' ? `${file} not found.` : unreadableNotice(file);
+  return problem === 'missing' ? `${file} not found.` : unreadableFileNotice(file);
 }
 
 /** Without a usable summary.json every value reads "unknown". */
@@ -46,7 +47,7 @@ function loadSummary(runDir: string, notices: string[]): ReportSummary {
     return {} as ReportSummary;
   }
   const summary = parseSummary(input.text);
-  if (summary === null) notices.push(unreadableNotice(SUMMARY_FILE));
+  if (summary === null) notices.push(unreadableFileNotice(SUMMARY_FILE));
   return summary ?? ({} as ReportSummary);
 }
 
@@ -82,6 +83,7 @@ function writeAtomically(target: string, runDir: string, content: string): void 
   try {
     try {
       writeFileSync(fd, content, 'utf8');
+      fsyncSync(fd);
     } finally {
       closeSync(fd);
     }

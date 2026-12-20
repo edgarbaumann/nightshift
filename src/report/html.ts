@@ -83,26 +83,27 @@ ${renderDl(report.times)}
 
 function renderNotices(notices: string[]): string[] {
   if (notices.length === 0) return [];
-  const items = notices.map((notice) => escapeHtml(String(notice)));
+  const items = notices.map(escapeHtml);
   return [
     `<section aria-labelledby="report-input" role="status">\n<h2 id="report-input">Report input</h2>\n${renderList(items, '')}\n</section>`,
   ];
 }
 
 function renderEventItem(event: PreparedEvent, id: string): string {
-  const parts = [`<strong>${event.outcome}</strong>`, ...event.details.map(escapeHtml)];
+  const parts = [`ID: ${escapeHtml(event.displayId)}`, `<strong>${event.outcome}</strong>`, ...event.details.map(escapeHtml)];
   if (event.evidence) {
-    const text = escapeHtml(event.evidence.text);
-    parts.push(event.evidence.url
-      ? `<a href="${text}" rel="noopener noreferrer">evidence</a>`
-      : `<code>${text}</code>`);
+    const { href, text } = event.evidence;
+    parts.push(href
+      ? `<a href="${escapeHtml(href)}" rel="noopener noreferrer">evidence</a>`
+      : `<code>${escapeHtml(text)}</code>`);
   }
+  if (event.revision) parts.push(`commit <code>${event.revision}</code>`);
   return `<li id="${id}">${parts.join('; ')}</li>`;
 }
 
 function renderTimeline({ events, unreadable }: PreparedReport, anchors: string[]): string {
   const notice = unreadable ? `<p>${unreadable}</p>\n` : '';
-  if (events === null) return renderSection('timeline', 'Timeline', `<p>${UNKNOWN}</p>${notice}`);
+  if (events === null) return renderSection('timeline', 'Timeline', `${notice}<p>${UNKNOWN}</p>`);
   const list = events.length === 0
     ? `<p>${NO_EVENTS}</p>`
     : `<ol>\n${events.map((event, index) => renderEventItem(event, anchors[index])).join('\n')}\n</ol>`;

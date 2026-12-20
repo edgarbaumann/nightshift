@@ -4,7 +4,7 @@ import type { ParsedEvents } from './parse.js';
 
 export type TimelineInput = ParsedEvents;
 export interface ReportOptions {
-  notices?: string[];
+  notices?: unknown[];
 }
 
 export type Row = [label: string, value: string];
@@ -38,30 +38,31 @@ function textOrUnknown(value: unknown): string {
   return typeof value === 'string' && value !== '' ? value : UNKNOWN;
 }
 
-function hasShiftId(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '';
+function normalizedShiftId(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
 }
 
 /** Keep partial logs intact unless there is evidence of more than one shift. */
 function selectEvents(shiftId: string, events: ReportEvent[], notices: string[]): ReportEvent[] | null {
-  const shifts = new Set(events.map((event) => event.shift_id).filter(hasShiftId));
-  const identified = hasShiftId(shiftId);
-  if (identified) shifts.add(shiftId);
+  const summaryId = normalizedShiftId(shiftId);
+  const shifts = new Set(events.map((event) => normalizedShiftId(event.shift_id)));
+  shifts.add(summaryId);
+  shifts.delete('');
   if (shifts.size <= 1) return events;
 
   // Once sources conflict, an unidentified entry cannot safely supply evidence either.
-  if (!identified) {
+  if (summaryId === '') {
     notices.push(`Excluded ${events.length} events: multiple shifts and no summary shift ID.`);
     return null;
   }
-  const matching = events.filter((event) => event.shift_id === shiftId);
+  const matching = events.filter((event) => normalizedShiftId(event.shift_id) === summaryId);
   const excluded = events.length - matching.length;
   notices.push(`Excluded ${excluded} ${excluded === 1 ? 'event' : 'events'} without a matching shift ID.`);
   return matching.length === 0 ? null : matching;
 }
 
-function unreadableNotice(count: number): string {
-  if (!(count > 0)) return '';
+function unreadableLinesNotice(count: number | undefined): string {
+  if (count === undefined || !Number.isSafeInteger(count) || count <= 0) return '';
   return `${count} event ${count === 1 ? 'line' : 'lines'} could not be read.`;
 }
 
@@ -69,11 +70,13 @@ function evidence(value: unknown) {
   if (typeof value !== 'string' || value === '') return null;
   try {
     const url = new URL(value);
-    if (url.protocol === 'http:' || url.protocol === 'https:') return { text: value, url };
+    if ((url.protocol === 'http:' || url.protocol === 'https:') && !url.username && !url.password) {
+      return { text: value, href: url.href };
+    }
   } catch {
     // Repo-relative paths are literal text, not links.
   }
-  return { text: value, url: null };
+  return { text: value, href: null };
 }
 
 function prepareEvent(event: ReportEvent) {
@@ -88,6 +91,7 @@ function prepareEvent(event: ReportEvent) {
   }
   return {
     id: event.event_id,
+    displayId: textOrUnknown(event.event_id),
     outcome: label(OUTCOME_LABELS, event.outcome, 'Unknown outcome'),
     details,
     evidence: evidence(event.evidence),
@@ -129,7 +133,7 @@ export function statements(
 }
 
 export function copyNotices(options?: ReportOptions): string[] {
-  return Array.isArray(options?.notices) ? [...options.notices] : [];
+  return Array.isArray(options?.notices) ? Array.from(options.notices, String) : [];
 }
 
 /** Filter before resolving references, collecting warnings in the writer's or renderer's own list. */
@@ -167,7 +171,7 @@ export function prepareReport(summary: ReportSummary, timeline: TimelineInput | 
     shift: textOrUnknown(summary.shift_id),
     badge: label(KIND_BADGES, summary.kind, 'Kind unknown'),
     times, categories, activity, cost, notices, events, first,
-    unreadable: unreadableNotice(Number(input?.unreadable)),
+    unreadable: unreadableLinesNotice(input?.unreadable),
   };
 }
 
