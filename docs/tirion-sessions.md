@@ -18,6 +18,7 @@ Original setup for steps 1 to 4: Tirion 0.5.0.983 in WSL Ubuntu, provider `claud
 | 2026-12-20 | `sess_062832cd8c372809` (resumed) | frontend/report-write | claude-sonnet-5-5 | [Code review fixes](tirion-prompts/2026-12-20-report-step4-fix.md) | Success in 1 min 53 s, 11 tool calls. Missing text and event ids read "unknown", unique anchor ids, byte-order mark stripped, temporary file opened with `wx` | $0.33 at list price, fully covered by the subscription |
 | 2026-12-20 | `sess_062832cd8c372809` (resumed) | frontend/report-write | claude-sonnet-5-5 | [Singular text fix](tirion-prompts/2026-12-20-report-step4-fix2.md) | Success in 44 s, 3 tool calls. "1 event line could not be read." for exactly one line | $0.20 at list price, fully covered by the subscription |
 | 2026-12-20 | `sess_062832cd8c372809` (resumed) | fix/report-input-integrity | gpt-6.3-astra | [Isolate shift evidence and validate values](tirion-prompts/2026-12-20-report-integrity.md) | Success. Exclude mixed evidence before assigning anchors, validate counts, dates and costs. | Subscription covered |
+| 2026-12-20 | `sess_062832cd8c372809` (resumed) | feat/report-markdown | gpt-6.3-astra | [Markdown handoff](tirion-prompts/2026-12-20-report-markdown.md) | Success. Shared report preparation, Markdown renderer and read-only CLI. | Subscription covered |
 
 ## Review of `sess_aff7bddfe06f5f29`
 
@@ -55,3 +56,11 @@ Original setup for steps 1 to 4: Tirion 0.5.0.983 in WSL Ubuntu, provider `claud
 - Resumed the step 4 session with the ChatGPT subscription profile in the same workspace. Required shell sandbox, no subagents or network tool approval. No additional dependencies.
 - The new assertions expose 20 failures on the previous implementation in the two affected test files. Report tests passed 131/131 after the fix. The complete coverage run passed 161/161, with all lines and branches in src/report covered. Typecheck, build and the secret hygiene check passed.
 - Seven synthetic directories were tested with the real report command. In the collision case the evidence link now targets the night task. The normal night, drill and genuine restart pages remained byte-identical. Checked light and dark at widths 375, 820 and 1366 in Edge. No examples were used as live run evidence.
+
+## Review of the Markdown handoff
+
+- Tirion continued with the same subscription route and required sandbox. The session usage records show that the subscription covered the full estimates for both follow-up turns.
+- Nine Markdown tests failed before implementation. The final report suite passed 141/141. The full coverage run passed 171/171 with all lines and branches in src/report covered. Typecheck and build passed.
+- The script is exercised in subprocesses. Vitest's LCOV file records no coverage for the Markdown entry script itself. Independent CLI checks verified a valid directory (0), two invalid paths (1), missing or extra arguments (2), and a silent import. The Markdown command left its input directory unchanged.
+- Verified 16 fields in both outputs for each of nine synthetic cases. The original seven HTML outputs matched the reviewed fix byte for byte. The two additional cases covered the seven-step recovery drill and a malformed step name that previously stopped rendering. Checked links and layout across three widths and two color schemes. Thirteen adversarial text examples parsed without unintended HTML, images or links under CommonMark.
+- Markdown internal links rely on GitHub-style heading anchors. The backend still owns input generation and saving the final snapshot. See [the handoff](morning-report.md).

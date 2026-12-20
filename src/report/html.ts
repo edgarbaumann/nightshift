@@ -1,13 +1,9 @@
-import {
-  UNKNOWN,
-  escapeHtml,
-  formatCount,
-  formatDuration,
-  formatStep,
-  formatTimestamp,
-  formatUsd,
-} from './format.js';
-import type { ReportAction, ReportEvent, ReportSummary } from './types.js';
+import { UNKNOWN, escapeHtml } from './format.js';
+import { NO_EVENTS, NO_FAILURES, NO_GAPS, SUCCESS_HINT, copyNotices, prepareReport, statements } from './prepare.js';
+import type { PreparedEvent, PreparedReport, ReportOptions, Row, TimelineInput } from './prepare.js';
+import type { ReportSummary } from './types.js';
+
+export type { ReportOptions, TimelineInput } from './prepare.js';
 
 const CSS = `
 :root {
@@ -38,57 +34,11 @@ dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 30rem) { dl { grid-template-columns: 1fr; } dd { margin-bottom: 0.5rem; } }
 `;
 
-/** A label and a plain-text value; both are escaped when rendered. */
-type Row = [label: string, value: string];
-
-/** Events and the number of unreadable lines, as returned by `parseEvents`. */
-export interface TimelineInput {
-  events: ReportEvent[];
-  unreadable: number;
-}
-
-function hasShiftId(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '';
-}
-
-/** Keep partial logs intact unless there is evidence of more than one shift. */
-function selectEvents(shiftId: string, events: ReportEvent[], notices: string[]): ReportEvent[] | null {
-  const shifts = new Set(events.map((event) => event.shift_id).filter(hasShiftId));
-  const identified = hasShiftId(shiftId);
-  if (identified) shifts.add(shiftId);
-  if (shifts.size <= 1) return events;
-
-  // Once sources conflict, an unidentified entry cannot safely supply evidence either.
-  if (!identified) {
-    notices.push(`Excluded ${events.length} events: multiple shifts and no summary shift ID.`);
-    return null;
-  }
-  const matching = events.filter((event) => event.shift_id === shiftId);
-  const excluded = events.length - matching.length;
-  notices.push(`Excluded ${excluded} ${excluded === 1 ? 'event' : 'events'} without a matching shift ID.`);
-  return matching.length === 0 ? null : matching;
-}
-
-/** Renders "event <id>" as trusted HTML: a link when the event is on the page, else plain text. */
-type EventRef = (eventId: string) => string;
-
-/** An id that is safe in an HTML attribute and a URL fragment. */
-function eventAnchor(eventId: string): string {
-  return `event-${eventId.replace(/[^A-Za-z0-9_.-]/g, '_')}`;
-}
-
-/** Element ids of the timeline items (one per event, in order) and the first item per event id. */
-interface Anchors {
-  ids: string[];
-  first: Map<unknown, string>;
-}
-
 /** Sanitized ids can collide, and event ids can repeat; every item still gets its own id. */
-function assignAnchors(events: ReportEvent[]): Anchors {
+function assignAnchors(events: PreparedEvent[]): string[] {
   const used = new Set<string>();
-  const first = new Map<unknown, string>();
-  const ids = events.map((event, index) => {
-    const base = eventAnchor(String(event.event_id));
+  return events.map((event, index) => {
+    const base = `event-${String(event.id).replace(/[^A-Za-z0-9_.-]/g, '_')}`;
     let id = base;
     let suffix = index;
     while (used.has(id)) {
@@ -96,51 +46,8 @@ function assignAnchors(events: ReportEvent[]): Anchors {
       suffix += 1;
     }
     used.add(id);
-    if (!first.has(event.event_id)) first.set(event.event_id, id);
     return id;
   });
-  return { ids, first };
-}
-
-function createEventRef(anchors: Anchors): EventRef {
-  return (eventId) => {
-    const label = `event ${escapeHtml(String(eventId))}`;
-    const anchor = anchors.first.get(eventId);
-    return anchor === undefined ? label : `<a href="#${anchor}">${label}</a>`;
-  };
-}
-
-const KIND_BADGES: Record<ReportSummary['kind'], string> = {
-  night: 'Night run',
-  drill: 'Crash drill (test, not a night-run crash)',
-};
-const UNKNOWN_KIND_BADGE = 'Kind unknown';
-
-/** The summary is read at runtime, so `kind` may hold any value; only own keys count. */
-function kindBadge(kind: string | null | undefined): string {
-  return typeof kind === 'string' && Object.hasOwn(KIND_BADGES, kind)
-    ? KIND_BADGES[kind as ReportSummary['kind']]
-    : UNKNOWN_KIND_BADGE;
-}
-
-/** The value if it is an object, else null; the summary is read at runtime and may hold anything. */
-function asObject<T extends object>(value: T | null | undefined): T | null {
-  return typeof value === 'object' && value !== null ? value : null;
-}
-
-/**
- * Points a statement to its evidence; returns trusted HTML.
- * Missing text reads "unknown"; without a usable event id only the text is shown.
- */
-function withEvidence(text: unknown, eventId: unknown, ref: EventRef): string {
-  const label = escapeHtml(textOrUnknown(text));
-  return typeof eventId === 'string' && eventId !== '' ? `${label} (${ref(eventId)})` : label;
-}
-
-/** Returns trusted HTML. */
-function describeAction(value: ReportAction | null | undefined, ref: EventRef): string {
-  const action = asObject(value);
-  return action ? withEvidence(formatTimestamp(action.timestamp), action.event_id, ref) : UNKNOWN;
 }
 
 /** Renders rows whose values are trusted HTML. */
@@ -153,7 +60,6 @@ function renderDl(rows: Row[]): string {
   return renderDlHtml(rows.map(([label, value]) => [label, escapeHtml(value)]));
 }
 
-/** Renders trusted-HTML items; a null list is "unknown", an empty one shows `emptyText`. */
 function renderList(items: string[] | null, emptyText: string): string {
   if (items === null) return `<p>${UNKNOWN}</p>`;
   if (items.length === 0) return `<p>${emptyText}</p>`;
@@ -161,221 +67,72 @@ function renderList(items: string[] | null, emptyText: string): string {
   return `<ul>\n${entries.join('\n')}\n</ul>`;
 }
 
-/** Renders a <section> labelled by its <h2>; `body` is trusted HTML. */
 function renderSection(id: string, title: string, body: string): string {
   return `<section aria-labelledby="${id}">\n<h2 id="${id}">${title}</h2>\n${body}\n</section>`;
 }
 
-function renderHeader(summary: ReportSummary): string {
-  const times = renderDl([
-    ['Started', formatTimestamp(summary.started_at)],
-    ['Ended', formatTimestamp(summary.ended_at)],
-    ['Duration', formatDuration(summary.duration_ms)],
-  ]);
+function renderHeader(report: PreparedReport): string {
   return `<section aria-labelledby="report-title">
 <h1 id="report-title">Nightshift morning report</h1>
-<p class="shift-id">${escapeHtml(textOrUnknown(summary.shift_id))}</p>
-<p class="badge">${kindBadge(summary.kind)}</p>
+<p class="shift-id">${escapeHtml(report.shift)}</p>
+<p class="badge">${report.badge}</p>
 <h2 id="shift-heading">Shift</h2>
-${times}
+${renderDl(report.times)}
 </section>`;
 }
 
-/** Options for `renderReportHtml`. */
-export interface ReportOptions {
-  /** Short plain-text notes about missing or unreadable input files; shown below the header. */
-  notices?: string[];
-}
-
-/** The "Report input" block; nothing is rendered without notices. */
 function renderNotices(notices: string[]): string[] {
   if (notices.length === 0) return [];
-  const items = notices.map((notice) => `<li>${escapeHtml(String(notice))}</li>`);
+  const items = notices.map((notice) => escapeHtml(String(notice)));
   return [
-    `<section aria-labelledby="report-input" role="status">\n<h2 id="report-input">Report input</h2>\n<ul>\n${items.join('\n')}\n</ul>\n</section>`,
+    `<section aria-labelledby="report-input" role="status">\n<h2 id="report-input">Report input</h2>\n${renderList(items, '')}\n</section>`,
   ];
 }
 
-function renderNextAction(summary: ReportSummary, ref: EventRef): string {
-  const next = asObject(summary.next_action);
-  const text = next ? withEvidence(next.text, next.event_id, ref) : UNKNOWN;
-  return renderSection('next-action', 'Next action', `<p>${text}</p>`);
-}
-
-function renderResults(summary: ReportSummary): string {
-  const categories = renderDl([
-    ['Proposed', formatCount(summary.proposed)],
-    ['Verified', formatCount(summary.verified)],
-    ['Merged', formatCount(summary.merged)],
-    ['Confirmed fixed', formatCount(summary.confirmed_fixed)],
-  ]);
-  const hint = '<p class="hint">Only “Confirmed fixed” counts as a maintenance success.</p>';
-  const activity = renderDl([
-    ['Attempts', formatCount(summary.attempts)],
-    ['Checks', formatCount(summary.checks)],
-    ['Restarts', formatCount(summary.restarts)],
-    ['Interventions', formatCount(summary.interventions)],
-  ]);
-  return renderSection('results', 'Results', `${categories}\n${hint}\n${activity}`);
-}
-
-/** The summary is read at runtime, so a list may be null or missing; that means unknown. */
-function toArray<T>(value: T[] | null | undefined): T[] | null {
-  return Array.isArray(value) ? value : null;
-}
-
-/** Describes each list entry; an entry that is not an object is "unknown". A missing list is null. */
-function describeEntries<T extends object>(list: T[] | null | undefined, describe: (entry: T) => string): string[] | null {
-  return toArray(list)?.map((entry) => (asObject(entry) ? describe(entry) : UNKNOWN)) ?? null;
-}
-
-function renderFailures(summary: ReportSummary, ref: EventRef): string {
-  const items = describeEntries(summary.failures, (f) => withEvidence(f.summary, f.event_id, ref));
-  return renderSection('failures', 'Failures', renderList(items, 'No failures recorded.'));
-}
-
-function renderGaps(summary: ReportSummary, ref: EventRef): string {
-  const items = describeEntries(summary.gaps, (gap) =>
-    withEvidence(`${formatTimestamp(gap.from)} to ${formatTimestamp(gap.to)}`, gap.event_id, ref),
-  );
-  return renderSection('gaps', 'Gaps', renderList(items, 'No gaps recorded.'));
-}
-
-function renderTirionActivity(summary: ReportSummary, ref: EventRef): string {
-  const rows = renderDlHtml([
-    ['First action', describeAction(summary.first_tirion_action, ref)],
-    ['Last action', describeAction(summary.last_tirion_action, ref)],
-  ]);
-  return renderSection('tirion-activity', 'Tirion activity', rows);
-}
-
-const OUTCOME_LABELS: Record<string, string> = {
-  started: 'Started',
-  finished: 'Finished',
-  reused: 'Reused (already done)',
-  blocked: 'Blocked',
-  failed: 'Failed',
-  accept: 'Accepted',
-  retry: 'Retry',
-  reject: 'Rejected',
-  needs_human: 'Needs a human',
-  unknown: 'Unknown',
-};
-const UNKNOWN_OUTCOME_LABEL = 'Unknown outcome';
-
-/** Events are read at runtime, so `outcome` may hold any value; only own keys count. */
-function outcomeLabel(outcome: unknown): string {
-  return typeof outcome === 'string' && Object.hasOwn(OUTCOME_LABELS, outcome)
-    ? OUTCOME_LABELS[outcome]
-    : UNKNOWN_OUTCOME_LABEL;
-}
-
-/** A non-empty string, else "unknown". */
-function textOrUnknown(value: unknown): string {
-  return typeof value === 'string' && value !== '' ? value : UNKNOWN;
-}
-
-function isHttpUrl(text: string): boolean {
-  try {
-    const { protocol } = new URL(text);
-    return protocol === 'http:' || protocol === 'https:';
-  } catch {
-    return false;
+function renderEventItem(event: PreparedEvent, id: string): string {
+  const parts = [`<strong>${event.outcome}</strong>`, ...event.details.map(escapeHtml)];
+  if (event.evidence) {
+    const text = escapeHtml(event.evidence.text);
+    parts.push(event.evidence.url
+      ? `<a href="${text}" rel="noopener noreferrer">evidence</a>`
+      : `<code>${text}</code>`);
   }
+  return `<li id="${id}">${parts.join('; ')}</li>`;
 }
 
-/** Only http(s) URLs become links; any other text is shown as code. Returns trusted HTML or null. */
-function renderEvidence(evidence: unknown): string | null {
-  if (typeof evidence !== 'string' || evidence === '') return null;
-  const text = escapeHtml(evidence);
-  return isHttpUrl(evidence)
-    ? `<a href="${text}" rel="noopener noreferrer">evidence</a>`
-    : `<code>${text}</code>`;
-}
-
-/** The visible pieces of one timeline item, as trusted HTML. */
-function eventParts(event: ReportEvent): string[] {
-  const step = formatStep(event.step, event.step_name);
-  const previous = event.previous_omega_run_id;
-  const evidence = renderEvidence(event.evidence);
-  const parts = [
-    `<strong>${outcomeLabel(event.outcome)}</strong>`,
-    escapeHtml(formatTimestamp(event.timestamp)),
-    `task ${escapeHtml(textOrUnknown(event.task_id))}`,
-  ];
-  if (step !== null) parts.push(escapeHtml(step));
-  parts.push(`attempt ${escapeHtml(textOrUnknown(event.attempt))}`);
-  if (event.process_change === true) {
-    parts.push('Process restarted');
-    if (typeof previous === 'string' && previous !== '') {
-      parts.push(`previous Omega run ${escapeHtml(previous)}`);
-    }
-  }
-  if (evidence !== null) parts.push(evidence);
-  return parts;
-}
-
-function renderEventItem(event: ReportEvent, id: string): string {
-  return `<li id="${id}">${eventParts(event).join('; ')}</li>`;
-}
-
-/** Says how many event lines were skipped; nothing for zero or an invalid count. */
-function renderUnreadableNotice(count: number): string {
-  if (!(count > 0)) return '';
-  return `<p>${count} event ${count === 1 ? 'line' : 'lines'} could not be read.</p>\n`;
-}
-
-function renderTimeline(events: ReportEvent[] | null, unreadable: number, anchors: Anchors): string {
-  const notice = renderUnreadableNotice(unreadable);
+function renderTimeline({ events, unreadable }: PreparedReport, anchors: string[]): string {
+  const notice = unreadable ? `<p>${unreadable}</p>\n` : '';
   if (events === null) return renderSection('timeline', 'Timeline', `<p>${UNKNOWN}</p>${notice}`);
-  const list =
-    events.length === 0
-      ? '<p>No events recorded.</p>'
-      : `<ol>\n${events.map((event, index) => renderEventItem(event, anchors.ids[index])).join('\n')}\n</ol>`;
+  const list = events.length === 0
+    ? `<p>${NO_EVENTS}</p>`
+    : `<ol>\n${events.map((event, index) => renderEventItem(event, anchors[index])).join('\n')}\n</ol>`;
   return renderSection('timeline', 'Timeline', `${notice}${list}`);
 }
 
-function renderCost(summary: ReportSummary): string {
-  const cost = summary.cost_usd;
-  const rows = renderDl([
-    ['Spent', formatUsd(cost?.spent)],
-    ['Reserved open', formatUsd(cost?.reserved_open)],
-    ['Budget', formatUsd(cost?.budget)],
-  ]);
-  return renderSection('cost', 'Cost', rows);
-}
-
-/**
- * Renders the summary as one self-contained HTML document.
- * `timeline` holds the parsed events; without it the timeline is "unknown".
- * `options.notices` are shown in a status block right below the header.
- */
-export function renderReportHtml(
-  summary: ReportSummary,
-  timeline?: TimelineInput,
-  options?: ReportOptions,
-): string {
-  const notices = Array.isArray(options?.notices) ? [...options.notices] : [];
-  return renderWithNotices(summary, timeline, notices);
+export function renderReportHtml(summary: ReportSummary, timeline?: TimelineInput, options?: ReportOptions): string {
+  return renderWithNotices(summary, timeline, copyNotices(options));
 }
 
 /** The writer collects input warnings in the same list that the page displays. */
 export function renderWithNotices(summary: ReportSummary, timeline: TimelineInput | undefined, notices: string[]): string {
-  const input = toArray(timeline?.events);
-  const events = input === null ? null : selectEvents(summary.shift_id, input, notices);
-  const unreadable = input === null ? 0 : Number(timeline?.unreadable);
-  const anchors = assignAnchors(events ?? []);
-  const ref = createEventRef(anchors);
+  const report = prepareReport(summary, timeline, notices);
+  const anchors = assignAnchors(report.events ?? []);
+  const text = statements(summary, escapeHtml, (id) => {
+    const label = `event ${escapeHtml(id)}`;
+    const index = report.first.get(id);
+    return index === undefined ? label : `<a href="#${anchors[index]}">${label}</a>`;
+  });
+  const results = [renderDl(report.categories), `<p class="hint">${SUCCESS_HINT}</p>`, renderDl(report.activity)];
   const sections = [
-    renderHeader(summary),
+    renderHeader(report),
     ...renderNotices(notices),
-    renderNextAction(summary, ref),
-    renderResults(summary),
-    renderFailures(summary, ref),
-    renderGaps(summary, ref),
-    renderTirionActivity(summary, ref),
-    renderTimeline(events, unreadable, anchors),
-    renderCost(summary),
+    renderSection('next-action', 'Next action', `<p>${text.next}</p>`),
+    renderSection('results', 'Results', results.join('\n')),
+    renderSection('failures', 'Failures', renderList(text.failures, NO_FAILURES)),
+    renderSection('gaps', 'Gaps', renderList(text.gaps, NO_GAPS)),
+    renderSection('tirion-activity', 'Tirion activity', renderDlHtml(text.tirion)),
+    renderTimeline(report, anchors),
+    renderSection('cost', 'Cost', renderDl(report.cost)),
   ];
   return `<!DOCTYPE html>
 <html lang="en">
@@ -383,7 +140,7 @@ export function renderWithNotices(summary: ReportSummary, timeline: TimelineInpu
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Nightshift report ${escapeHtml(textOrUnknown(summary.shift_id))}</title>
+<title>Nightshift report ${escapeHtml(report.shift)}</title>
 <style>${CSS}</style>
 </head>
 <body>

@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { closeSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderWithNotices } from './html.js';
-import type { TimelineInput } from './html.js';
+import { renderReportMarkdown } from './markdown.js';
+import type { TimelineInput } from './prepare.js';
 import { parseEvents, parseSummary } from './parse.js';
 import type { ReportSummary } from './types.js';
 
@@ -59,6 +60,19 @@ function loadTimeline(runDir: string, notices: string[]): TimelineInput | undefi
   return parseEvents(input.text);
 }
 
+function readInputs(runDir: string) {
+  const notices: string[] = [];
+  const summary = loadSummary(runDir, notices);
+  const timeline = loadTimeline(runDir, notices);
+  return { summary, timeline, notices };
+}
+
+/** Read the two sanitized inputs without creating or replacing any files. */
+export function readMorningReportMarkdown(runDir: string): string {
+  const { summary, timeline, notices } = readInputs(runDir);
+  return renderReportMarkdown(summary, timeline, { notices });
+}
+
 /** Writes the page to a temporary file next to the target, then renames it over the target. */
 function writeAtomically(target: string, runDir: string, content: string): void {
   const temporary = join(runDir, `.${REPORT_FILE}.tmp-${process.pid}-${randomUUID()}`);
@@ -84,15 +98,13 @@ function writeAtomically(target: string, runDir: string, content: string): void 
  * and in the page itself. Only a failure to write the page throws.
  */
 export function writeMorningReport(runDir: string): { path: string; notices: string[] } {
-  const notices: string[] = [];
-  const summary = loadSummary(runDir, notices);
-  const timeline = loadTimeline(runDir, notices);
+  const { summary, timeline, notices } = readInputs(runDir);
   const path = join(runDir, REPORT_FILE);
   writeAtomically(path, runDir, renderWithNotices(summary, timeline, notices));
   return { path, notices };
 }
 
-function isDirectory(path: string): boolean {
+export function isDirectory(path: string): boolean {
   try {
     return statSync(path).isDirectory();
   } catch {
