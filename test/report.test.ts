@@ -8,7 +8,34 @@ import {
   formatUsd,
   renderReportHtml,
 } from '../src/report/index.js';
-import type { ReportSummary } from '../src/report/index.js';
+import type { ReportEvent, ReportSummary } from '../src/report/index.js';
+
+function makeEvent(overrides: Partial<ReportEvent> = {}): ReportEvent {
+  return {
+    event_id: 'e1',
+    timestamp: '2026-01-01T00:00:00Z',
+    elapsed_ms: 0,
+    shift_id: 'shift-1',
+    run_id: 'run-1',
+    task_id: 'task-1',
+    omega_run_id: 'omega-1',
+    previous_omega_run_id: null,
+    process_change: false,
+    stage: 'fixer',
+    step: 2,
+    step_name: 'fix',
+    outcome: 'finished',
+    attempt: 'a1',
+    checkpoint: null,
+    revision: null,
+    evidence: null,
+    ...overrides,
+  };
+}
+
+function renderWith(events: ReportEvent[], unreadable = 0, summary = makeSummary()): string {
+  return renderReportHtml(summary, { events, unreadable });
+}
 
 function makeSummary(overrides: Partial<ReportSummary> = {}): ReportSummary {
   return {
@@ -154,7 +181,7 @@ describe('renderReportHtml', () => {
 
   it('has every section heading, labelled and in order', () => {
     const html = renderReportHtml(makeSummary());
-    const headings = ['Next action', 'Results', 'Failures', 'Gaps', 'Tirion activity', 'Cost'];
+    const headings = ['Next action', 'Results', 'Failures', 'Gaps', 'Tirion activity', 'Timeline', 'Cost'];
     let last = html.indexOf('Nightshift morning report');
     for (const [index, title] of headings.entries()) {
       const id = title.toLowerCase().replace(' ', '-');
@@ -201,6 +228,14 @@ describe('renderReportHtml', () => {
   it('shows the next action with its evidence', () => {
     const html = renderReportHtml(makeSummary({ next_action: { text: 'Review PR', event_id: 'e9' } }));
     expect(html).toContain('<p>Review PR (event e9)</p>');
+    expect(html).not.toContain('<a ');
+  });
+
+  it('gives the kind badge and the label column of both Results lists room', () => {
+    const html = renderReportHtml(makeSummary());
+    expect(html).toContain('.badge { display: inline-block; margin: 0 0 1.25rem;');
+    expect(html).toContain('grid-template-columns: 10rem 1fr;');
+    expect(html).not.toContain('max-content');
   });
 
   it('shows unknown for a null next action', () => {
@@ -295,6 +330,11 @@ describe('renderReportHtml', () => {
     expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
   });
 
+  it('escapes odd count values', () => {
+    const html = renderReportHtml(makeSummary({ merged: '<b>' as unknown as number }));
+    expect(html).toContain('<dt>Merged</dt><dd>&lt;b&gt;</dd>');
+  });
+
   it('escapes hostile text in next_action, failures and event ids', () => {
     const evil = '<img src=x onerror=alert(1)>';
     const html = renderReportHtml(
@@ -307,5 +347,222 @@ describe('renderReportHtml', () => {
     );
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt; (event &lt;img src=x onerror=alert(1)&gt;)');
+  });
+});
+
+describe('timeline', () => {
+  const timelineSection = (html: string): string =>
+    html.slice(html.indexOf('<section aria-labelledby="timeline">'), html.indexOf('<section aria-labelledby="cost">'));
+
+  it('sits between Tirion activity and Cost', () => {
+    const html = renderWith([makeEvent()]);
+    const positions = ['tirion-activity', 'timeline', 'cost'].map((id) => html.indexOf(`<h2 id="${id}">`));
+    expect(positions[0]).toBeGreaterThan(-1);
+    expect(positions[1]).toBeGreaterThan(positions[0]);
+    expect(positions[2]).toBeGreaterThan(positions[1]);
+  });
+
+  it('shows unknown without the events argument or with a broken one', () => {
+    const pattern = /<h2 id="timeline">Timeline<\/h2>\n<p>unknown<\/p>/;
+    expect(renderReportHtml(makeSummary())).toMatch(pattern);
+    const broken = { events: undefined, unreadable: 2 } as unknown as { events: ReportEvent[]; unreadable: number };
+    expect(renderReportHtml(makeSummary(), broken)).toMatch(pattern);
+    expect(renderReportHtml(makeSummary(), broken)).not.toContain('could not be read');
+  });
+
+  it('says so when there are no events', () => {
+    const section = timelineSection(renderWith([]));
+    expect(section).toContain('<p>No events recorded.</p>');
+    expect(section).not.toContain('<ol>');
+    expect(section).not.toContain('could not be read');
+  });
+
+  it('shows the count of unreadable lines above the list', () => {
+    const section = timelineSection(renderWith([makeEvent()], 3));
+    expect(section).toContain('<p>3 event lines could not be read.</p>');
+    expect(section.indexOf('could not be read')).toBeLessThan(section.indexOf('<ol>'));
+    expect(timelineSection(renderWith([], 1))).toContain('1 event lines could not be read.');
+  });
+
+  it('lists one item per event, in order, with time, task, step, outcome and attempt', () => {
+    const section = timelineSection(
+      renderWith([makeEvent({ event_id: 'b' }), makeEvent({ event_id: 'a', outcome: 'failed', attempt: 'a2' })]),
+    );
+    expect(section.match(/<li /g)).toHaveLength(2);
+    expect(section.indexOf('id="event-b"')).toBeLessThan(section.indexOf('id="event-a"'));
+    expect(section).toContain(
+      '<li id="event-b"><strong>Finished</strong>; 2026-01-01 00:00 UTC; task task-1; step 2 of 7 · fix; attempt a1</li>',
+    );
+    expect(section).toContain('<strong>Failed</strong>');
+    expect(section).toContain('attempt a2');
+  });
+
+  it('leaves the step out for events outside the steps', () => {
+    const section = timelineSection(renderWith([makeEvent({ step: null, step_name: null })]));
+    expect(section).not.toContain('step ');
+    expect(section).toContain('task task-1; attempt a1');
+  });
+
+  it('shows unknown for missing or odd values, never 0 or undefined', () => {
+    const odd = makeEvent({
+      timestamp: 'yesterday',
+      task_id: undefined as unknown as string,
+      step: 99 as unknown as null,
+      attempt: '' as unknown as 'a1',
+    });
+    const section = timelineSection(renderWith([odd]));
+    expect(section).toContain('; unknown; task unknown; unknown; attempt unknown</li>');
+    expect(section).not.toContain('undefined');
+  });
+
+  it('labels every outcome as readable text', () => {
+    const labels: Record<string, string> = {
+      started: 'Started',
+      finished: 'Finished',
+      reused: 'Reused (already done)',
+      blocked: 'Blocked',
+      failed: 'Failed',
+      accept: 'Accepted',
+      retry: 'Retry',
+      reject: 'Rejected',
+      needs_human: 'Needs a human',
+      unknown: 'Unknown',
+    };
+    for (const [outcome, label] of Object.entries(labels)) {
+      const section = timelineSection(renderWith([makeEvent({ outcome: outcome as ReportEvent['outcome'] })]));
+      expect(section, outcome).toContain(`<strong>${label}</strong>`);
+    }
+  });
+
+  it('labels other outcomes, inherited keys and missing outcomes as "Unknown outcome"', () => {
+    for (const outcome of ['exploded', 'toString', '__proto__', undefined, null, 7]) {
+      const event = makeEvent({ outcome: outcome as unknown as ReportEvent['outcome'] });
+      expect(timelineSection(renderWith([event])), String(outcome)).toContain('<strong>Unknown outcome</strong>');
+    }
+  });
+
+  it('shows a process restart and the previous Omega run', () => {
+    const section = timelineSection(
+      renderWith([
+        makeEvent({ event_id: 'r1', process_change: true, previous_omega_run_id: 'omega-0' }),
+        makeEvent({ event_id: 'r2', process_change: true, previous_omega_run_id: null }),
+        makeEvent({ event_id: 'r3', process_change: false, previous_omega_run_id: 'omega-0' }),
+      ]),
+    );
+    const items = section.split('\n').filter((line) => line.startsWith('<li'));
+    expect(items[0]).toContain('Process restarted; previous Omega run omega-0');
+    expect(items[1]).toContain('Process restarted');
+    expect(items[1]).not.toContain('previous Omega run');
+    expect(items[2]).not.toContain('Process restarted');
+    expect(items[2]).not.toContain('previous Omega run');
+  });
+
+  it('makes event ids safe for the id attribute', () => {
+    const hostile = ['a b"<x>&', 'ok-1_2.3', 'ä/#?'];
+    const section = timelineSection(renderWith(hostile.map((event_id) => makeEvent({ event_id }))));
+    expect(section).toContain('id="event-a_b__x__"');
+    expect(section).toContain('id="event-ok-1_2.3"');
+    expect(section).toContain('id="event-____"');
+    expect(section).not.toMatch(/id="[^"]*[^A-Za-z0-9_."=-][^"]*"/);
+    expect(section).not.toContain('<x>');
+  });
+
+  it('links evidence only for http and https URLs', () => {
+    const link = timelineSection(renderWith([makeEvent({ evidence: 'https://example.com/a?x=1&y="2"' })]));
+    expect(link).toContain('<a href="https://example.com/a?x=1&amp;y=&quot;2&quot;" rel="noopener noreferrer">evidence</a>');
+    expect(timelineSection(renderWith([makeEvent({ evidence: 'http://example.com/d' })]))).toContain(
+      '<a href="http://example.com/d"',
+    );
+  });
+
+  it('shows other evidence as code text, never as a link', () => {
+    const items = [
+      'runs/shift-1/diff.patch',
+      'javascript:alert(1)',
+      'data:text/html,<b>x</b>',
+      'ftp://example.com/file',
+      '<script>alert(1)</script>',
+    ];
+    for (const evidence of items) {
+      const section = timelineSection(renderWith([makeEvent({ evidence })]));
+      expect(section, evidence).toContain(`<code>${evidence.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</code>`);
+      expect(section, evidence).not.toContain('<a ');
+      expect(section, evidence).not.toContain('<script>');
+    }
+  });
+
+  it('shows nothing for null, empty or missing evidence', () => {
+    for (const evidence of [null, '', undefined, 5]) {
+      const section = timelineSection(renderWith([makeEvent({ evidence: evidence as unknown as string })]));
+      expect(section).not.toContain('<a ');
+      expect(section).not.toContain('<code>');
+      expect(section).not.toContain('evidence');
+    }
+  });
+
+  it('escapes hostile text from events', () => {
+    const evil = '<img src=x onerror=alert(1)>';
+    const section = timelineSection(
+      renderWith([
+        makeEvent({
+          event_id: evil,
+          task_id: evil,
+          step_name: evil,
+          attempt: evil as unknown as 'a1',
+          process_change: true,
+          previous_omega_run_id: evil,
+        }),
+      ]),
+    );
+    expect(section).not.toContain('<img');
+    expect(section).toContain('task &lt;img src=x onerror=alert(1)&gt;;');
+  });
+});
+
+describe('event links in other sections', () => {
+  const summary = makeSummary({
+    next_action: { text: 'Review', event_id: 'n 1' },
+    failures: [{ event_id: 'f1', summary: 'Broke' }],
+    gaps: [{ from: '2026-01-01T01:00:00Z', to: '2026-01-01T02:00:00Z', event_id: 'g1' }],
+    first_tirion_action: { timestamp: '2026-01-01T00:00:01Z', event_id: 'e1' },
+    last_tirion_action: { timestamp: '2026-01-01T00:00:02Z', event_id: 'e2' },
+  });
+
+  it('links every known event id to its timeline item', () => {
+    const ids = ['n 1', 'f1', 'g1', 'e1', 'e2'];
+    const html = renderReportHtml(summary, { events: ids.map((event_id) => makeEvent({ event_id })), unreadable: 0 });
+    expect(html).toContain('<p>Review (<a href="#event-n_1">event n 1</a>)</p>');
+    expect(html).toContain('<li>Broke (<a href="#event-f1">event f1</a>)</li>');
+    expect(html).toContain('(<a href="#event-g1">event g1</a>)</li>');
+    expect(html).toContain('<dd>2026-01-01 00:00 UTC (<a href="#event-e1">event e1</a>)</dd>');
+    expect(html).toContain('<dd>2026-01-01 00:00 UTC (<a href="#event-e2">event e2</a>)</dd>');
+    for (const id of ['event-n_1', 'event-f1', 'event-g1', 'event-e1', 'event-e2']) {
+      expect(html).toContain(`id="${id}"`);
+    }
+  });
+
+  it('keeps plain text for ids that are not in the events', () => {
+    const html = renderReportHtml(summary, { events: [makeEvent({ event_id: 'other' })], unreadable: 0 });
+    expect(html).toContain('<li>Broke (event f1)</li>');
+    expect(html).toContain('<p>Review (event n 1)</p>');
+    expect(html).not.toContain('href="#event-f1"');
+  });
+
+  it('keeps plain text without events, with no events and with a broken events list', () => {
+    expect(renderReportHtml(summary)).toContain('<li>Broke (event f1)</li>');
+    expect(renderWith([], 0, summary)).toContain('<li>Broke (event f1)</li>');
+    const broken = { events: null, unreadable: 0 } as unknown as { events: ReportEvent[]; unreadable: number };
+    expect(renderReportHtml(summary, broken)).toContain('<li>Broke (event f1)</li>');
+    expect(renderReportHtml(summary, broken)).not.toContain('<a ');
+  });
+
+  it('escapes event ids inside link attributes and text', () => {
+    const evil = '"><script>alert(1)</script>';
+    const html = renderReportHtml(makeSummary({ failures: [{ event_id: evil, summary: 's' }] }), {
+      events: [makeEvent({ event_id: evil })],
+      unreadable: 0,
+    });
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('<a href="#event-___script_alert_1___script_">event &quot;&gt;&lt;script&gt;');
   });
 });
