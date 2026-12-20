@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, realpathSync } from 'node:fs';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { basename, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout } from 'node:timers/promises';
 import { LocalSandbox, SubagentSupervisor, createShellSubagentProfile } from '@future-agi/omega-core';
+import { chronoAzureMaxRequests } from './azure-local.js';
 import { load, save } from './state.js';
 
 export const timeoutMs = 1_020_000;
@@ -57,7 +58,7 @@ export async function reconcile(attempt: string) {
   throw Error('Stale group did not exit');
 }
 
-// The real argv contract is deliberately not selectable by the offline CLI.
+// Shared argument contract for the installed CLI and the offline substitute.
 export function tirionArgs(workspace: string, result: string): string[] {
   return ['--cd', workspace, '--mode', 'build', '--access', 'workspace', '--prompt', '-',
     '--prompt-permission-mode', 'fail-on-ask', '--shell-sandbox', 'required',
@@ -65,14 +66,14 @@ export function tirionArgs(workspace: string, result: string): string[] {
     '--max-model-requests', '30', '--timeout', '900'];
 }
 
-async function supervise(phase: Phase, attempt: string, prompt: string, command: readonly string[], output?: (chunk: string) => void) {
+async function supervise(phase: Phase, attempt: string, prompt: string, command: readonly string[], output?: (chunk: string) => void, extraEnv: Record<string, string> = {}) {
   const home = join(attempt, 'home');
   mkdirSync(home, { mode: 0o700 });
   const node = realpathSync(process.execPath);
   const args = [join(source, 'run-tirion.sh'), node, join(source, 'process-record.mjs'), attempt, ...command];
   const profile = createShellSubagentProfile({ id: `m2-${phase}`, command: '/bin/bash', args, cwd: attempt, timeoutMs,
-    env: { ...cleanEnv, HOME: home } });
-  const sandbox = new LocalSandbox({ mode: 'local', root: attempt, timeoutMs, inheritEnv: false, env: { ...cleanEnv, HOME: home } });
+    env: { ...cleanEnv, HOME: home, ...extraEnv } });
+  const sandbox = new LocalSandbox({ mode: 'local', root: attempt, timeoutMs, inheritEnv: false, env: { ...cleanEnv, HOME: home, ...extraEnv } });
   const supervisor = new SubagentSupervisor({ supervisorId: 'nightshift-m2', maxDepth: 1, maxConcurrent: 1 });
   try {
     const session = await supervisor.start({ task: `Offline ${phase}`, stdin: prompt, profile, sandbox, previewChars: 0,
@@ -102,7 +103,30 @@ export async function runFixtureProcess(phase: Phase, attempt: string, workspace
   save(join(attempt, 'duration.json'), { durationMs: result.durationMs, timeoutMs: result.timeoutMs });
 }
 
-// The only real Tirion invocation in the local phase is the no-session help probe.
+export async function runChronoProcess(attempt: string, workspace: string, prompt: string, executable?: string, azureEndpoint?: string, proxyToken?: string,
+  transport: 'local' | 'azure' = 'local') {
+  const resultPath = join(attempt, 'result.json');
+  const args = tirionArgs(workspace, resultPath);
+  let localEnv: Record<string, string> = {};
+  if (executable) {
+    const endpoint = new URL(azureEndpoint ?? '');
+    if (endpoint.protocol !== 'http:' || endpoint.hostname !== '127.0.0.1' || !endpoint.port || endpoint.pathname !== '/' || !proxyToken) throw Error('Chrono requires an authenticated loopback replacement');
+    const tirionHome = join(attempt, 'tirion-home');
+    mkdirSync(join(tirionHome, 'config'), { recursive: true, mode: 0o700 });
+    writeFileSync(join(tirionHome, 'config', 'user-settings.toml'), `[provider_profiles.nightshift-local]\nservice = "openai_compatible"\nbase_url = "${endpoint.origin}/openai/v1"\nwire_api = "chat"\ndefault_build_base_model = "gpt-5.6-luna"\n[provider_profiles.nightshift-local.authentication.primary]\nsource = "environment"\nname = "NIGHTSHIFT_PROXY_TOKEN"\n`);
+    args[args.indexOf('--max-model-requests') + 1] = transport === 'azure' ? String(chronoAzureMaxRequests) : '3';
+    args.push('--build-provider-profile', 'nightshift-local');
+    localEnv = { TIRION_HOME: tirionHome, TIRION_OFFLINE: '1', NIGHTSHIFT_PROXY_TOKEN: proxyToken };
+  }
+  const command = executable
+    ? [executable, ...args]
+    : [realpathSync(process.execPath), join(source, 'fixture-process.mjs'), 'fix', 'chrono', ...args];
+  await supervise('fix', attempt, prompt, command, undefined, localEnv);
+  const report = load<{ outcome?: { status?: string }; fixture?: boolean }>(resultPath);
+  if (report?.outcome?.status !== 'completed' || (!executable && report.fixture !== true)) throw Error('Invalid Chrono repair result');
+}
+
+// Probe the installed CLI without starting a model session.
 export async function probeTirion(executable: string, attempt: string) {
   if (!isAbsolute(executable) || basename(executable) !== 'tirion') throw Error('Expected absolute path to the installed Tirion executable');
   const home = resolve(attempt);
