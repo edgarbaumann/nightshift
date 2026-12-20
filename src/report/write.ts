@@ -1,4 +1,5 @@
-import { readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { closeSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { renderReportHtml } from './html.js';
 import type { TimelineInput } from './html.js';
@@ -60,9 +61,16 @@ function loadTimeline(runDir: string, notices: string[]): TimelineInput | undefi
 
 /** Writes the page to a temporary file next to the target, then renames it over the target. */
 function writeAtomically(target: string, runDir: string, content: string): void {
-  const temporary = join(runDir, `.${REPORT_FILE}.tmp-${process.pid}`);
+  const temporary = join(runDir, `.${REPORT_FILE}.tmp-${process.pid}-${randomUUID()}`);
+  // "wx" fails if the path exists (also as a symlink). It runs before the try block, so a
+  // file this call did not create is never removed.
+  const fd = openSync(temporary, 'wx');
   try {
-    writeFileSync(temporary, content, 'utf8');
+    try {
+      writeFileSync(fd, content, 'utf8');
+    } finally {
+      closeSync(fd);
+    }
     renameSync(temporary, target);
   } catch (error) {
     rmSync(temporary, { force: true });

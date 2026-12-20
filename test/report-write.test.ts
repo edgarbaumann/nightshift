@@ -1,9 +1,25 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { renderReportHtml, runMorningReport, writeMorningReport } from '../src/report/index.js';
 import type { ReportSummary } from '../src/report/index.js';
+
+// A fixed suffix makes the temporary file name predictable, so a test can plant a symlink there.
+vi.mock('node:crypto', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('node:crypto')>()),
+  randomUUID: () => 'fixed-id',
+}));
 
 const SUMMARY = { shift_id: 'shift-42', kind: 'night' };
 const EVENT = { event_id: 'evt-7', outcome: 'finished', task_id: 'task-9' };
@@ -119,6 +135,33 @@ describe('writeMorningReport', () => {
     mkdirSync(join(dir, 'morning-report.html'));
     expect(() => writeMorningReport(dir)).toThrow();
     expect(temporaryFiles()).toEqual([]);
+  });
+
+  it('names the temporary file with the process id and a random suffix', () => {
+    writeValidInput();
+    const planted = join(dir, `.morning-report.html.tmp-${process.pid}-fixed-id`);
+    mkdirSync(planted);
+    expect(() => writeMorningReport(dir)).toThrow();
+    expect(lstatSync(planted).isDirectory()).toBe(true);
+  });
+
+  it('does not follow a symlink at the temporary path and does not remove it', () => {
+    writeValidInput();
+    const victim = join(dir, 'victim.txt');
+    writeFileSync(victim, 'keep me');
+    const planted = join(dir, `.morning-report.html.tmp-${process.pid}-fixed-id`);
+    symlinkSync(victim, planted);
+    expect(() => writeMorningReport(dir)).toThrow();
+    expect(readFileSync(victim, 'utf8')).toBe('keep me');
+    expect(lstatSync(planted).isSymbolicLink()).toBe(true);
+    expect(existsSync(join(dir, 'morning-report.html'))).toBe(false);
+  });
+
+  it('reads input files that start with a byte-order mark', () => {
+    writeInput('summary.json', `\uFEFF${JSON.stringify(SUMMARY)}`);
+    writeInput('events.jsonl', `\uFEFF${JSON.stringify(EVENT)}\n`);
+    expect(writeMorningReport(dir).notices).toEqual([]);
+    expect(readReport()).toContain('task-9');
   });
 
   it('throws when the run directory does not exist', () => {

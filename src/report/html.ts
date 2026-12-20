@@ -55,11 +55,36 @@ function eventAnchor(eventId: string): string {
   return `event-${eventId.replace(/[^A-Za-z0-9_.-]/g, '_')}`;
 }
 
-function createEventRef(input: TimelineInput | undefined): EventRef {
-  const known = new Set<unknown>((toArray(input?.events) ?? []).map((event) => event.event_id));
+/** Element ids of the timeline items (one per event, in order) and the first item per event id. */
+interface Anchors {
+  ids: string[];
+  first: Map<unknown, string>;
+}
+
+/** Sanitized ids can collide, and event ids can repeat; every item still gets its own id. */
+function assignAnchors(input: TimelineInput | undefined): Anchors {
+  const used = new Set<string>();
+  const first = new Map<unknown, string>();
+  const ids = (toArray(input?.events) ?? []).map((event, index) => {
+    const base = eventAnchor(String(event.event_id));
+    let id = base;
+    let suffix = index;
+    while (used.has(id)) {
+      id = `${base}-${suffix}`;
+      suffix += 1;
+    }
+    used.add(id);
+    if (!first.has(event.event_id)) first.set(event.event_id, id);
+    return id;
+  });
+  return { ids, first };
+}
+
+function createEventRef(anchors: Anchors): EventRef {
   return (eventId) => {
     const label = `event ${escapeHtml(String(eventId))}`;
-    return known.has(eventId) ? `<a href="#${eventAnchor(String(eventId))}">${label}</a>` : label;
+    const anchor = anchors.first.get(eventId);
+    return anchor === undefined ? label : `<a href="#${anchor}">${label}</a>`;
   };
 }
 
@@ -76,13 +101,23 @@ function kindBadge(kind: string | null | undefined): string {
     : UNKNOWN_KIND_BADGE;
 }
 
-/** Points a statement to its evidence; returns trusted HTML. */
-function withEvidence(text: string, eventId: string, ref: EventRef): string {
-  return `${escapeHtml(String(text))} (${ref(eventId)})`;
+/** The value if it is an object, else null; the summary is read at runtime and may hold anything. */
+function asObject<T extends object>(value: T | null | undefined): T | null {
+  return typeof value === 'object' && value !== null ? value : null;
+}
+
+/**
+ * Points a statement to its evidence; returns trusted HTML.
+ * Missing text reads "unknown"; without a usable event id only the text is shown.
+ */
+function withEvidence(text: unknown, eventId: unknown, ref: EventRef): string {
+  const label = escapeHtml(textOrUnknown(text));
+  return typeof eventId === 'string' && eventId !== '' ? `${label} (${ref(eventId)})` : label;
 }
 
 /** Returns trusted HTML. */
-function describeAction(action: ReportAction | null | undefined, ref: EventRef): string {
+function describeAction(value: ReportAction | null | undefined, ref: EventRef): string {
+  const action = asObject(value);
   return action ? withEvidence(formatTimestamp(action.timestamp), action.event_id, ref) : UNKNOWN;
 }
 
@@ -140,7 +175,7 @@ function renderNotices(notices: string[] | undefined): string[] {
 }
 
 function renderNextAction(summary: ReportSummary, ref: EventRef): string {
-  const next = summary.next_action;
+  const next = asObject(summary.next_action);
   const text = next ? withEvidence(next.text, next.event_id, ref) : UNKNOWN;
   return renderSection('next-action', 'Next action', `<p>${text}</p>`);
 }
@@ -168,8 +203,8 @@ function toArray<T>(value: T[] | null | undefined): T[] | null {
 }
 
 /** Describes each list entry; an entry that is not an object is "unknown". A missing list is null. */
-function describeEntries<T>(list: T[] | null | undefined, describe: (entry: T) => string): string[] | null {
-  return toArray(list)?.map((entry) => (typeof entry === 'object' && entry !== null ? describe(entry) : UNKNOWN)) ?? null;
+function describeEntries<T extends object>(list: T[] | null | undefined, describe: (entry: T) => string): string[] | null {
+  return toArray(list)?.map((entry) => (asObject(entry) ? describe(entry) : UNKNOWN)) ?? null;
 }
 
 function renderFailures(summary: ReportSummary, ref: EventRef): string {
@@ -258,12 +293,11 @@ function eventParts(event: ReportEvent): string[] {
   return parts;
 }
 
-function renderEventItem(event: ReportEvent): string {
-  const id = eventAnchor(String(event.event_id));
+function renderEventItem(event: ReportEvent, id: string): string {
   return `<li id="${id}">${eventParts(event).join('; ')}</li>`;
 }
 
-function renderTimeline(input: TimelineInput | undefined): string {
+function renderTimeline(input: TimelineInput | undefined, anchors: Anchors): string {
   const events = toArray(input?.events);
   if (events === null) return renderSection('timeline', 'Timeline', `<p>${UNKNOWN}</p>`);
   const notice =
@@ -271,7 +305,7 @@ function renderTimeline(input: TimelineInput | undefined): string {
   const list =
     events.length === 0
       ? '<p>No events recorded.</p>'
-      : `<ol>\n${events.map(renderEventItem).join('\n')}\n</ol>`;
+      : `<ol>\n${events.map((event, index) => renderEventItem(event, anchors.ids[index])).join('\n')}\n</ol>`;
   return renderSection('timeline', 'Timeline', `${notice}${list}`);
 }
 
@@ -295,7 +329,8 @@ export function renderReportHtml(
   timeline?: TimelineInput,
   options?: ReportOptions,
 ): string {
-  const ref = createEventRef(timeline);
+  const anchors = assignAnchors(timeline);
+  const ref = createEventRef(anchors);
   const sections = [
     renderHeader(summary),
     ...renderNotices(options?.notices),
@@ -304,7 +339,7 @@ export function renderReportHtml(
     renderFailures(summary, ref),
     renderGaps(summary, ref),
     renderTirionActivity(summary, ref),
-    renderTimeline(timeline),
+    renderTimeline(timeline, anchors),
     renderCost(summary),
   ];
   return `<!DOCTYPE html>

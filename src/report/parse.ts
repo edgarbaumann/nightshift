@@ -4,6 +4,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+const BYTE_ORDER_MARK = '\uFEFF';
+
+/** Files saved by some tools start with a UTF-8 byte-order mark; drop one. */
+function stripBom(text: string): string {
+  return text.startsWith(BYTE_ORDER_MARK) ? text.slice(BYTE_ORDER_MARK.length) : text;
+}
+
 /** Parses JSON text; invalid JSON is `undefined` (no JSON document is `undefined`). */
 function parseJson(text: string): unknown {
   try {
@@ -27,7 +34,7 @@ export interface ParsedEvents {
 export function parseEvents(jsonl: string): ParsedEvents {
   const events: ReportEvent[] = [];
   let unreadable = 0;
-  for (const line of jsonl.split('\n')) {
+  for (const line of stripBom(jsonl).split('\n')) {
     if (line.trim() === '') continue;
     const value = parseJson(line);
     if (isRecord(value) && typeof value.event_id === 'string') {
@@ -41,6 +48,6 @@ export function parseEvents(jsonl: string): ParsedEvents {
 
 /** Reads summary.json; text that is not a JSON object is `null`. Missing fields stay missing. */
 export function parseSummary(json: string): ReportSummary | null {
-  const value = parseJson(json);
+  const value = parseJson(stripBom(json));
   return isRecord(value) ? (value as unknown as ReportSummary) : null;
 }
