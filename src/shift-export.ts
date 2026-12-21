@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LocalAzureAdapter } from './azure-local.js';
-import { readShift, type Journal } from './shift.js';
+import { readShift, type Journal, type ShiftEvent } from './shift.js';
 import { caseDir, itemDir, load, outcome, steps, type Step } from './state.js';
 
 const isRevision = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
@@ -74,6 +74,43 @@ function projectEvents(dir: string, shift: Journal) {
   return { events, attempts: starts.length, restarts, ...counts };
 }
 
+const MAX_IDLE_MS = 10 * 60_000;
+const isWaitEntry = (entry: ShiftEvent) => entry.kind === 'heartbeat' || entry.kind === 'idle-observation';
+
+// The journal is the only evidence for the hours between tasks; none of it becomes an event row.
+function waitingSummary(journal: ShiftEvent[]) {
+  const waits = journal.filter(isWaitEntry);
+  if (waits.length === 0) return null;
+  const from = waits[0].at;
+  const to = waits[waits.length - 1].at;
+  let longest = 0;
+  for (let i = 1; i < journal.length; i++) {
+    if (journal[i - 1].at >= from && journal[i].at <= to) longest = Math.max(longest, journal[i].at - journal[i - 1].at);
+  }
+  return {
+    from: timestamp(from), to: timestamp(to),
+    heartbeats: waits.filter(entry => entry.kind === 'heartbeat').length,
+    idle_observations: waits.filter(entry => entry.kind === 'idle-observation').length,
+    longest_silence_ms: longest,
+  };
+}
+
+// Heartbeats stop while a repair runs, so only intervals that start outside a task can be gaps.
+function gapsOf(journal: ShiftEvent[], events: { event_id: string; timestamp: string }[]) {
+  const gaps: { from: string; to: string; event_id?: string }[] = [];
+  let running = false;
+  for (let i = 1; i < journal.length; i++) {
+    const { kind, at: from } = journal[i - 1];
+    if (kind === 'task-started') running = true;
+    if (kind === 'task-completed' || kind === 'task-failed') running = false;
+    const to = journal[i].at;
+    if (running || to - from <= MAX_IDLE_MS) continue;
+    const next = events.find(event => Date.parse(event.timestamp) >= to);
+    gaps.push({ from: timestamp(from), to: timestamp(to), ...(next ? { event_id: next.event_id } : {}) });
+  }
+  return gaps;
+}
+
 export function exportShift(id: string): string {
   const dir = caseDir(id);
   const shift = readShift(id);
@@ -88,7 +125,7 @@ export function exportShift(id: string): string {
   const summary = {
     shift_id: id, kind: shift.plan?.mode === 'chrono-azure' ? 'night' : 'drill',
     started_at: timestamp(started), ended_at: timestamp(last.at), duration_ms: last.at - started,
-    interventions: null, gaps: null, first_tirion_action: null, last_tirion_action: null,
+    interventions: null, gaps: gapsOf(shift.events, events), waiting: waitingSummary(shift.events), first_tirion_action: null, last_tirion_action: null,
     attempts, checks: checked, restarts, proposed, verified, merged: 0, confirmed_fixed: 0, failures: null,
     cost_usd: budget ? { spent: budget.spentCents / 100, reserved_open: budget.reservedCents / 100, budget: budget.limitCents / 100 } : null,
     next_action: shift.plan?.mode === 'chrono-local' && finalEvent
