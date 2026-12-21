@@ -1,41 +1,225 @@
 # Nightshift
 
-Nightshift runs a small maintenance crew for an open-source repository. Omega coordinates the workflow, Tirion repairs a scoped SonarQube finding, and Docker tests the exact candidate commit. The morning report shows the outcomes and run evidence.
+Nightshift is an unattended maintenance workflow that triages real SonarQube findings, asks Tirion to prepare a narrowly scoped repair, and records the result for a morning review.
 
-The current target is the team's public Chrono fork. The live Azure probe repaired three confirmed findings and each candidate passed all 769 Chrono tests. The patches were retained in local candidate clones for review.
+[![SonarQube Cloud Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=edgarbaumann_nightshift&metric=alert_status)](https://sonarcloud.io/project/overview?id=edgarbaumann_nightshift)
+[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-## Local recovery drill
+## Problem and approach
+
+Nightshift targets real `typescript:S7773` findings in the public Chrono fork, `edgarbaumann/nightshift-chrono`. A human-reviewed queue supplies the findings; the workflow does not query SonarQube for its queue. Omega triages each finding, Tirion acts as the repair subagent, and Docker tests the exact local candidate commit. Two independent Omega reviewers must accept the tested diff. The morning report records the available outcomes and evidence; publishing a repair to the target repository is not part of this implementation.
+
+## How a shift works
+
+```mermaid
+flowchart LR
+  Q[Reviewed SonarQube queue] --> T[Triage agent]
+  T -->|repair| R[Tirion repair subagent]
+  T -->|skip or fail| F[Recorded task failure]
+  R --> C[One-file local candidate commit]
+  C --> D[Docker build and tests<br/>network disabled, source read-only]
+  D --> V[Reviewer]
+  V --> S[Independent second reviewer]
+  S -->|both accept| E[Saved result and evidence]
+  V -->|reject| F
+  S -->|reject| F
+  E --> M[Morning report agent]
+```
+
+| Omega role | Work and boundary |
+| --- | --- |
+| Triage-Agent | Checks whether the queued global `parseInt`/`parseFloat` call is safe to qualify as `Number.parseInt`/`Number.parseFloat`; may skip, but cannot relax a rule. |
+| Tirion repair subagent | Edits the allow-listed call in the isolated Chrono clone. The application, not Tirion, validates and creates the local commit. |
+| Reviewer | Checks the original finding, exact diff, and Docker test result; returns accept or reject. |
+| Second reviewer | Independently checks the diff and test evidence; both reviewers must accept. |
+| Morning report agent | After the shift closes, writes a short note from saved facts; it must not invent counts or outcomes. |
+
+The Omega workflow has exactly seven durable steps:
+
+| Step | What it does |
+| --- | --- |
+| `prepare` | Checks the pinned base and finding, prepares the isolated clone, and runs triage where applicable. |
+| `fix` | Runs Tirion, checks the exact one-file allow-list, then creates a local candidate commit. |
+| `test` | Tests that exact commit in the pinned Docker image. |
+| `verify` | Requires acceptance from both independent reviewers. |
+| `publish` | Currently blocked offline: no target-repository push or PR is made. |
+| `gate` | Currently blocked offline because there is no target PR to inspect. This is not a SonarQube result for a Chrono repair. |
+| `finalize` | Saves the local result and closes the task without claiming a remote merge. |
+
+The scoring shift lasts **450 minutes**. Early tasks are spread across the first **360 minutes**; the final two cannot start before minute 360. Tasks run serially, and the runner will not start a task with less than 25 minutes remaining. The SonarQube badge above is for the Nightshift project (`edgarbaumann_nightshift`), not a gate on a Chrono repair PR.
+
+## Recovery and the plug test
+
+`src/workflow.ts` persists a checkpoint for each step. `scripts/night.sh` supervises a shift process and, after an unexpected stop, restarts the same command with the same shift ID. `src/shift.ts` reuses the saved deadline and skips completed or failed tasks. A repair interrupted inside Tirion is recorded as `task-failed` and is not launched again in that shift. Before continuing, the Azure adapter settles an abandoned open reservation as spent, so a crash cannot free budget for another request. If process ownership is ambiguous, cleanup stops rather than signalling an unproven process.
+
+Try the deliberately separate local fixture drill:
+
+```sh
+npm run plug-test
+```
+
+It kills the workflow child during a fixture task, starts a new child with the same ID, and checks that completed work is not repeated. This is a recovery test, not evidence of an unattended Chrono night.
+
+## Security and cost limits
+
+- Tirion is invoked with `--prompt-permission-mode fail-on-ask` and `--shell-sandbox required`. The process uses a private home and a loopback-only, budgeted model transport; the Azure key is retrieved by Azure CLI only when needed.
+- The candidate source and dependency volume are mounted read-only for Docker tests. The container runs with `--network=none`, a read-only root filesystem, dropped capabilities, and temporary writable filesystems.
+- `ChronoWorker` accepts only the expected change to the reported parser call in the reported file. No push or PR operation to the Chrono target exists in this path; the candidate commit stays in the local clone.
+- The code reserves at most **$0.06 per model request**. A finding allows up to eight Tirion requests plus three Omega-role requests: **$0.66 worst case per finding**. The scoring path initializes one shared **$35.00 shift ceiling** and includes a separate reporter reservation.
+
+**Cost-documentation discrepancy:** `docs/chrono-scoring.md` currently says five requests per finding at $0.06 and a $2.00 scoring ceiling. The scoring code instead sets `chronoAzureMaxRequests = 8`, `chronoAgentRequests = 3`, and `chronoScoringLimitUsd = 35`; the $2.00 value is the adapter's default for a ledger without the scoring initializer. Confirm this mismatch before any paid scoring run.
+
+## Local quick start
+
+Requires Node.js **22.18 or newer**. The default local workflow uses fixtures; these commands do not start a real Chrono repair.
 
 ```sh
 npm ci --ignore-scripts
+npm test
 npm run plug-test
 npm run nightshift -- start --id local-demo
 npm run nightshift -- status --id local-demo
 ```
 
-Use Node.js 22.18 or newer. `plug-test` starts an isolated two-task test case, kills only its child during the second `fix`, and starts a fresh child with the same case ID. The private checkpoints and the repair outcome journal stay in the ignored `.nightshift/` directory, not in `runs/`.
+Private checkpoints and process records stay under the ignored `.nightshift/` directory. See [local M2 reproduction](docs/m2-local.md) for the subprocess probe and its explicit limits.
 
-For the M2 subprocess and recovery drills, see [local M2 reproduction and live prerequisites](docs/m2-local.md).
+## Reproduce the scoring night
 
-## Chrono shift rehearsal
+The commands below follow [the Chrono scoring runbook](docs/chrono-scoring.md) and [the supervisor guide](docs/night-run.md). They require a fresh Linux VM, Docker access, Node 22, Azure CLI, tmux, and Tirion **0.5.0.983**. Use Ubuntu **24.04** with the Linux Bubblewrap/AppArmor prerequisites checked as described in [the build plan](docs/bauplan.md). Use Git **2.49 or newer** for the `git clone --revision` operation in `src/chrono.ts`. Set `umask 022` before creating run files, and use a `HOME` that is not writable by other users; verify the installed Tirion permission check on the actual VM before the paid run. The actual VM image, account role assignment, and permission-check transcript are **TBD**.
 
-With the pinned Chrono revision available in `../chrono` and `NIGHTSHIFT_TIRION` set to the absolute path of the installed `tirion`, run:
+Prepare the pinned Chrono source and the dependency volume:
 
 ```sh
-npm run nightshift -- shift --id chrono-rehearsal --chrono-local
-npm run nightshift -- report --id chrono-rehearsal
+umask 022
+npm ci --ignore-scripts
+git clone https://github.com/edgarbaumann/nightshift-chrono.git ../chrono
+git -C ../chrono checkout --detach 59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87
+
+chrono_dir=$(cd ../chrono && pwd)
+image=node@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+docker pull "$image"
+docker volume create nightshift-chrono-deps-cnrirp
+docker run --rm --pull=never \
+  --mount "type=bind,src=$chrono_dir/package.json,dst=/input/package.json,readonly" \
+  --mount "type=bind,src=$chrono_dir/package-lock.json,dst=/input/package-lock.json,readonly" \
+  --mount type=volume,src=nightshift-chrono-deps-cnrirp,dst=/deps \
+  --workdir /deps "$image" /bin/sh -ec 'cp /input/package*.json . && npm ci --ignore-scripts --no-audit --no-fund'
 ```
 
-This processes the three allowlisted S7773 findings serially, uses loopback replacement answers and checks each exact one-file diff. It stops after the third result; it does not call Azure, run Docker or publish. The shift shares one USD 2 budget ledger at `.nightshift/chrono-rehearsal/azure-budget.json`; local accounting is simulated. The separate `--chrono-azure` scoring mode uses a reviewed queue and the live adapter with the same per-shift budget; it requires the offline Docker build and tests for each candidate. See the [scoring runbook](docs/chrono-scoring.md) and [night supervisor guide](docs/night-run.md). Use a distinct shift ID for each mode.
+Create `.nightshift/chrono-scoring-queue.json` from current SonarQube findings before preflight. Keep it out of version control. The queue is a human-reviewed manifest, not a live Sonar query; all findings must be open or confirmed, from one analyzed base SHA, and have distinct targets. Put the two late findings last. Replace every `TBD` below with reviewed values; at least three findings are required.
 
-For live Azure modes, export `NIGHTSHIFT_AZURE_SUBSCRIPTION` (subscription name or ID), `NIGHTSHIFT_AZURE_RESOURCE_GROUP`, and `NIGHTSHIFT_AZURE_RESOURCE_NAME` in your local shell. These settings are not needed for the loopback rehearsal. Sign in to Azure CLI separately; do not export an API key. The adapter retrieves it into memory only when needed. Keep real account settings out of version control.
+```json
+{
+  "project": "edgarbaumann_nightshift-chrono",
+  "branch": "master",
+  "findings": [
+    {"id":"TBD-1","rule":"typescript:S7773","status":"OPEN","base":"TBD-40-hex-SHA","file":"TBD-file.ts","line":1,"column":1,"parser":"parseInt"},
+    {"id":"TBD-2","rule":"typescript:S7773","status":"OPEN","base":"TBD-40-hex-SHA","file":"TBD-file.ts","line":1,"column":1,"parser":"parseInt"},
+    {"id":"TBD-3","rule":"typescript:S7773","status":"OPEN","base":"TBD-40-hex-SHA","file":"TBD-file.ts","line":1,"column":1,"parser":"parseInt"}
+  ]
+}
+```
 
-For a live Azure probe that exits after the three findings instead of waiting for the end of the shift, use `npm run nightshift -- shift --id chrono-azure-probe --chrono-azure-probe`. This mode calls Azure and still requires Docker. Run `npm run nightshift -- report --id chrono-azure-probe` to see the repair commits, verified Docker outcomes, and the shared adapter ledger (settled cost and any open reservations).
+Configure the local Azure account settings with placeholders only; do not put real values in the repository. On the VM, authenticate with Managed Identity and select the intended subscription. The code reads these three settings and asks Azure CLI for the resource key when a request is made:
 
-- [First Tirion session](docs/tirion-kickoff.md)
-- [Build plan](docs/bauplan.md)
-- [Morning Call](docs/morning-call.md)
-- [Run evidence](runs/README.md)
-- [Submission checklist and demo](docs/submission.md)
-- [Official rules](https://www.wemakedevs.org/hackathons/nightshift/rules)
-- [Official tool resources](https://www.wemakedevs.org/hackathons/nightshift/resources)
+```sh
+export NIGHTSHIFT_TIRION="$(command -v tirion)"
+export NIGHTSHIFT_CHRONO_QUEUE="$PWD/.nightshift/chrono-scoring-queue.json"
+export NIGHTSHIFT_AZURE_SUBSCRIPTION="<subscription name or ID>"
+export NIGHTSHIFT_AZURE_RESOURCE_GROUP="<resource group>"
+export NIGHTSHIFT_AZURE_RESOURCE_NAME="<Azure OpenAI resource name>"
+az login --identity
+az account set --subscription "$NIGHTSHIFT_AZURE_SUBSCRIPTION"
+npm run nightshift -- preflight --id chrono-scoring
+```
+
+After preflight succeeds, run the three-finding Azure probe (a separate ID), then start the 450-minute scoring shift inside tmux:
+
+```sh
+npm run nightshift -- shift --id chrono-azure-probe --chrono-azure-probe
+tmux new-session -s chrono-scoring
+```
+
+In the tmux shell, from the Nightshift repository root with the exported variables available:
+
+```sh
+/bin/bash scripts/night.sh --id chrono-scoring --chrono-azure
+```
+
+After the shift closes, inspect the saved report, export the public evidence, validate it, and render the morning report:
+
+```sh
+npm run nightshift -- report --id chrono-scoring
+npm run nightshift -- export --id chrono-scoring
+node --import tsx scripts/check-run.ts runs/chrono-scoring
+node --import tsx scripts/morning-report.ts runs/chrono-scoring
+node --import tsx scripts/morning-report-md.ts runs/chrono-scoring > runs/chrono-scoring/morning-report.md
+```
+
+`.nightshift/` contains private state and must not be published. `runs/<shift-id>/` is the sanitized evidence location; the actual qualifying run and its export are **TBD**.
+
+## Night result
+
+No qualifying unattended run is recorded here yet. Every field below remains **TBD** until a finalized export has been reviewed; examples and drills do not count as night evidence.
+
+| Field | Result |
+| --- | --- |
+| Start | TBD |
+| End | TBD |
+| Duration | TBD |
+| Findings repaired / rejected / failed | TBD |
+| Restarts | TBD |
+| Cost | TBD |
+| Evidence | TBD — `runs/<shift-id>/` (link the finalized run here) |
+| Morning report excerpt | TBD — add a verbatim, evidence-backed excerpt after review |
+
+## Morning Call
+
+Morning Call is a read-only add-on for asking typed or spoken questions about an exported run. Answers cite the run evidence, unknowns stay unknown, and it does not change the shift or gate. From the repository root:
+
+```sh
+run=runs/chrono-scoring
+node --import tsx scripts/morning-call.ts serve "$run"
+```
+
+The local server listens on `127.0.0.1`; speech recognition and speech output are handled by the browser. See [Morning Call documentation](docs/morning-call.md).
+
+## Hackathon evidence map
+
+| Requirement | Repository evidence / status |
+| --- | --- |
+| Tirion-led build | Session history and prompts: [docs/tirion-sessions.md](docs/tirion-sessions.md), [docs/tirion-prompts/](docs/tirion-prompts/) |
+| Omega agents | `@future-agi/omega-*` 1.5.0 in `package.json`; roles in `src/omega-agents.ts` |
+| SonarQube Cloud gate | Team project workflow: [`.github/workflows/sonar.yml`](.github/workflows/sonar.yml); live green status for the final submission: TBD |
+| Six-hour unattended run | Submission requires at least six hours; actual timestamps and reviewed export: TBD (`runs/<shift-id>/`) |
+| Stop and restart | `scripts/night.sh`, durable shift state in `src/shift.ts`, and `npm run plug-test` fixture drill |
+| Run log | Exporter `src/shift-export.ts`; format and review notes in [runs/README.md](runs/README.md); real night log: TBD |
+| Demo video (maximum three minutes) | TBD — no reviewed video link is recorded in this repository |
+
+## Honest limits and open evidence
+
+- The Chrono path creates only a local candidate commit. It does not push, open a PR, or merge into the target repository; `publish` and its target `gate` remain blocked offline.
+- A finding can be skipped or end as `task-failed` after an interrupted repair, failed test, or reviewer rejection. Such a result is not a confirmed fix.
+- A real six-hour run, its start and end, its cost, its restart evidence, a matching green SonarQube status for the submission, and the video are all **TBD**. Aborted or superseded pre-run attempts are also **TBD** because no reviewed attempt ledger is included; keep them separate from the qualifying run and do not count them.
+
+## Tools and team
+
+- **Tirion** — primary product-code builder; session records and prompts are linked above.
+- **Omega 1.5.0** — orchestration and role handoffs.
+- **SonarQube Cloud** — findings and the Nightshift project quality gate.
+- **Azure OpenAI `gpt-5.6-luna`** — model used by the Chrono scoring adapter.
+- **Docker** — isolated candidate build and test environment.
+- **Other AI tools:** Claude Code is recorded as planning/review support in the session logs; any additional tools are TBD.
+
+Role assignments and member names are not recorded in the submission evidence; each role remains TBD.
+
+| Team role | Person |
+| --- | --- |
+| Team lead | TBD |
+| Backend / shift workflow | TBD |
+| Frontend / morning report | TBD |
+| Morning Call | TBD |
+
+## License
+
+Nightshift is licensed under the [MIT License](LICENSE).
