@@ -6,7 +6,7 @@ import { readChronoAzureSettings, startLiveChronoAzure } from './chrono-forwarde
 import { LocalAzureAdapter } from './azure-local.js';
 import { checkChronoQueue, chronoLimitCents, chronoMaxTaskCents, planChronoQueue } from './chrono-queue.js';
 import { hostTool } from './host-tools.js';
-import { caseDir, itemDir, load, outcome } from './state.js';
+import { caseDir, itemDir, load, outcome, save } from './state.js';
 import { readShift, runShift, type Clock, type ShiftPlan } from './shift.js';
 import { runItem } from './workflow.js';
 
@@ -37,7 +37,7 @@ export function preflightChronoShift(id: string, executable?: string) {
   const plan = prior?.plan ?? planChronoQueue(load(path!));
   if (plan.mode !== 'chrono-azure' || plan.lateFrom === undefined) throw Error('Use a new shift ID for the scoring queue');
   checkChronoQueue(plan);
-  const done = new Set(prior?.events.filter(event => event.kind === 'task-completed').map(event => event.task));
+  const done = new Set(prior?.events.filter(event => event.kind === 'task-completed' || event.kind === 'task-failed').map(event => event.task));
   const pending = plan.tasks.filter(task => !done.has(task.id));
   const budgetPath = join(dir, 'azure-budget.json');
   const budget = existsSync(budgetPath) ? new LocalAzureAdapter(budgetPath).snapshot() : null;
@@ -62,6 +62,7 @@ export async function runChronoShift(id: string, {
   requireTirion(executable);
   const budgetPath = join(caseDir(id), 'azure-budget.json');
   const plan = mode === 'chrono-azure' ? preflightChronoShift(id, executable).plan : { mode, tasks: chronoShiftFindings };
+  if (mode === 'chrono-azure' && !existsSync(budgetPath)) save(budgetPath, { limitCents: chronoLimitCents, reservedCents: 0, spentCents: 0, requests: 0 });
   const budget = mode === 'chrono-azure' ? new LocalAzureAdapter(budgetPath) : undefined;
   await runShift(id, {
     clock, minutes, plan, budget: budget && (() => budget.snapshot()),

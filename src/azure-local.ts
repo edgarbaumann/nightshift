@@ -5,6 +5,7 @@ import { setTimeout } from 'node:timers/promises';
 import { load, save } from './state.js';
 
 export const chronoAzureLimitUsd = 2;
+export const chronoScoringLimitUsd = 15;
 export const chronoAzureMaxRequests = 5;
 export const chronoModel = 'gpt-5.6-luna';
 export const chronoTokenLimits = { promptTokens: 128_000, completionTokens: 2_000 } as const;
@@ -48,7 +49,7 @@ export class LocalAzureAdapter {
   private state(): Budget {
     const current = load<Budget>(this.path);
     if (current === undefined) return { limitCents: this.limitCents, reservedCents: 0, spentCents: 0, requests: 0 };
-    if (current.limitCents !== this.limitCents || current.reservedCents < 0 || current.spentCents < 0 ||
+    if (!Number.isSafeInteger(current.limitCents) || current.limitCents <= 0 || current.limitCents > cents(chronoScoringLimitUsd) || current.reservedCents < 0 || current.spentCents < 0 ||
         !Number.isSafeInteger(current.reservedCents) || !Number.isSafeInteger(current.spentCents) ||
         !Number.isSafeInteger(current.requests)) throw Error('Azure budget state is invalid');
     return current;
