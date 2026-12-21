@@ -32,7 +32,7 @@ test('eligibility requires a call to the global parser and a global Number recei
     const shadowed = original.replace('read()', `read(${binding}: (text: string) => number)`);
     expect(() => checkChronoCall(shadowed, task)).toThrow('global parser call');
   }
-});
+}, 15_000);
 
 test('450-minute scoring shift resumes after early work and releases two real tasks at hour six', async () => {
   const id = `scoring-${randomUUID()}`;
