@@ -9,6 +9,8 @@ import type { ParsedEvents } from './parse.js';
 export type TimelineInput = ParsedEvents;
 export interface ReportOptions {
   notices?: unknown[];
+  /** True when a `morning-call.html` page sits next to the report. Default false. */
+  callPage?: boolean;
 }
 
 export type Row = [label: string, value: string];
@@ -18,6 +20,20 @@ export const NO_RESTARTS = 'No process restarts recorded.';
 export const NO_FAILURES = 'No failures recorded.';
 export const NO_GAPS = 'No gaps recorded.';
 export const NO_EVENTS = 'No events recorded.';
+export const ASK_INTRO = 'Ask Morning Call what happened in this run. Every answer names its evidence.';
+export const ASK_DOCS_HREF = '../../docs/morning-call.md';
+export const ASK_DOCS_LABEL = 'How Morning Call works';
+export const ASK_CALL_HREF = 'morning-call.html';
+export const ASK_CALL_LABEL = 'Open Morning Call';
+
+const SAFE_SEGMENT = /^[A-Za-z0-9._-]+$/;
+const SHIFT_PLACEHOLDER = '<shift_id>';
+
+/** The serve command; an ID that is not a safe path segment is replaced by the placeholder. */
+function askCommand(shiftId: unknown): string {
+  const safe = typeof shiftId === 'string' && SAFE_SEGMENT.test(shiftId) && shiftId !== '.' && shiftId !== '..';
+  return `node --import tsx scripts/morning-call.ts serve runs/${safe ? shiftId : SHIFT_PLACEHOLDER}`;
+}
 
 const KIND_BADGES: Record<ReportSummary['kind'], string> = {
   night: 'Night run',
@@ -316,7 +332,12 @@ export function copyNotices(options?: ReportOptions): string[] {
 }
 
 /** Filter before resolving references, collecting warnings in the writer's or renderer's own list. */
-export function prepareReport(summary: ReportSummary, timeline: TimelineInput | undefined, notices: string[]) {
+export function prepareReport(
+  summary: ReportSummary,
+  timeline: TimelineInput | undefined,
+  notices: string[],
+  callPage = false,
+) {
   const input = Array.isArray(timeline?.events) ? timeline : null;
   const selected = input && selectEvents(summary.shift_id, input.events, notices);
   const events = selected?.map(prepareEvent) ?? null;
@@ -363,6 +384,7 @@ export function prepareReport(summary: ReportSummary, timeline: TimelineInput | 
     headline, overview,
     drillNote: summary.kind === 'drill' ? 'This is the separate crash drill, not a night-run crash.' : null,
     badge: label(KIND_BADGES, summary.kind, 'Kind unknown'),
+    ask: { command: askCommand(summary.shift_id), callPage },
     times, categories, activity, cost, notices, events, first, separators: quiet.separators,
     unreadable: unreadableLinesNotice(input?.unreadable),
   };
