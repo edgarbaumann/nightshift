@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from 'vitest';
@@ -131,4 +132,114 @@ test('export refuses an open shift without publishing either file', async () => 
     expect(() => exportShift(id)).toThrow('Only finalized shifts');
     expect(existsSync(join('runs', id))).toBe(false);
   } finally { rmSync(caseDir(id), { recursive: true, force: true }); }
+});
+
+const failedTask = chronoShiftFindings[0].id;
+const checkpointOmega = 'workflow_run_11111111-2222-3333-4444-555555555555';
+
+function seedFailedShift(id: string, error: string) {
+  const dir = caseDir(id);
+  const started = Date.UTC(2026, 11, 20);
+  const item = join(dir, 'items', failedTask, 'a1');
+  mkdirSync(item, { recursive: true });
+  save(join(dir, 'shift.json'), {
+    id,
+    deadline: started + 450 * 60_000,
+    plan: { mode: 'chrono-azure', tasks: chronoShiftFindings, lateFrom: 1 },
+    events: [
+      { kind: 'opened', at: started },
+      { kind: 'task-started', at: started + 1_000, task: failedTask },
+      { kind: 'task-failed', at: started + 2_000, task: failedTask },
+      { kind: 'closed', at: started + 450 * 60_000 },
+    ],
+  });
+  save(join(item, 'checkpoint.json'), {
+    version: 'm2-chrono-v1', omegaRunId: checkpointOmega,
+    checkpoint: { phase: 'failed', state: { steps: [{ nodeId: 'verify', error }] } },
+  });
+}
+
+function checkExportWithScript(target: string) {
+  const result = spawnSync(process.execPath, ['--import', 'tsx', 'scripts/check-run.ts', target], { encoding: 'utf8' });
+  expect(result).toMatchObject({ status: 0, stdout: 'ok\n', stderr: '' });
+}
+
+test('export includes a failed task and its checkpoint error in summary.failures', () => {
+  const id = `export-failed-${randomUUID()}`;
+  const target = join('runs', id);
+  const reason = 'Docker test failed: expected output was missing';
+  try {
+    seedFailedShift(id, reason);
+    exportShift(id);
+    const events = readFileSync(join(target, 'events.jsonl'), 'utf8').trimEnd().split('\n').map(line => JSON.parse(line));
+    const failure = events.at(-1);
+    const summary = JSON.parse(readFileSync(join(target, 'summary.json'), 'utf8'));
+    expect(failure).toMatchObject({ task_id: failedTask, stage: 'task', step: null, step_name: null, outcome: 'failed' });
+    expect(summary.failures).toEqual([{ event_id: failure.event_id, summary: `Task ${failedTask}: ${reason}` }]);
+    checkExportWithScript(target);
+  } finally {
+    rmSync(caseDir(id), { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test('export records a rejected verifier decision before the failed task event', () => {
+  const id = `export-rejected-${randomUUID()}`;
+  const target = join('runs', id);
+  const reason = 'Candidate rejected (reject:nightshift-skeptic)';
+  try {
+    seedFailedShift(id, reason);
+    const item = join(caseDir(id), 'items', failedTask, 'a1');
+    save(join(item, 'fix.outcome.json'), 'a'.repeat(40));
+    exportShift(id);
+    const events = readFileSync(join(target, 'events.jsonl'), 'utf8').trimEnd().split('\n').map(line => JSON.parse(line));
+    const verification = events.at(-2);
+    const failure = events.at(-1);
+    const summary = JSON.parse(readFileSync(join(target, 'summary.json'), 'utf8'));
+    expect(verification).toMatchObject({ task_id: failedTask, stage: 'checkpoint', step: 4, step_name: 'verify', outcome: 'reject' });
+    expect(failure).toMatchObject({ task_id: failedTask, stage: 'task', step: null, outcome: 'failed' });
+    expect(summary.failures).toEqual([{ event_id: failure.event_id, summary: `Task ${failedTask}: rejected by nightshift-skeptic` }]);
+    checkExportWithScript(target);
+  } finally {
+    rmSync(caseDir(id), { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test('export uses the reporter text as next_action with the final event ID', () => {
+  const id = `export-reporter-${randomUUID()}`;
+  const dir = caseDir(id);
+  const target = join('runs', id);
+  const started = Date.UTC(2026, 11, 20);
+  const task = 'fixture-1';
+  const item = join(dir, 'items', task, 'a1');
+  const text = 'Review the failed candidate before another run.';
+  try {
+    mkdirSync(item, { recursive: true });
+    save(join(dir, 'shift.json'), {
+      id, deadline: started + 1_000,
+      events: [
+        { kind: 'opened', at: started },
+        { kind: 'task-started', at: started + 100, task },
+        { kind: 'task-completed', at: started + 200, task },
+        { kind: 'closed', at: started + 1_000 },
+      ],
+    });
+    save(join(item, 'prepare.outcome.json'), 'fixture-ready');
+    save(join(item, 'fix.outcome.json'), 'fixture: normalized whitespace');
+    save(join(item, 'test.outcome.json'), 'passed');
+    save(join(item, 'verify.outcome.json'), 'accept');
+    save(join(item, 'publish.outcome.json'), 'blocked-offline');
+    save(join(item, 'gate.outcome.json'), 'blocked-offline');
+    save(join(item, 'finalize.outcome.json'), 'offline-complete');
+    save(join(dir, 'morning-summary.json'), { agent: 'nightshift-reporter', text });
+    exportShift(id);
+    const events = readFileSync(join(target, 'events.jsonl'), 'utf8').trimEnd().split('\n').map(line => JSON.parse(line));
+    const summary = JSON.parse(readFileSync(join(target, 'summary.json'), 'utf8'));
+    expect(summary.next_action).toEqual({ text, event_id: events.at(-1).event_id });
+    checkExportWithScript(target);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
 });
