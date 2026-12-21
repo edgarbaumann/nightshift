@@ -21,7 +21,7 @@ Tirion 0.5.0.983 on macOS (Apple silicon), provider `openai_codex` (ChatGPT subs
 
 | Date (UTC) | Session | Step | Model | Task | Result | Cost |
 | --- | --- | --- | --- | --- | --- | --- |
-| | | P1 | gpt-6.3-astra | [Ask with evidence](tirion-prompts/2026-12-21-call-p1.md) | | |
+| 2026-12-21 | `sess_826c93120e4d33e3` | P1 | gpt-6.3-astra | [Ask with evidence](tirion-prompts/2026-12-21-call-p1.md) | Success in 3 min 13 s, 19 tool calls (2 failed, see review). 71/71 P1 acceptance tests, 100 % lines and 89.6 % branches of `src/call/`, one extra test file by Tirion. Tirion reported `incomplete` because the prompt's filtered typecheck ends in `grep`, which exits 1 when it finds nothing | $0.67 at list price, covered by the ChatGPT Plus subscription |
 | | | P2 | gpt-6.3-astra | [Omega agent and evidence search](tirion-prompts/2026-12-21-call-p2.md) | | |
 | | | P3 | gpt-6.3-astra | [Briefing, page, voice turn and local server](tirion-prompts/2026-12-21-call-p3.md) | | |
 | | | P4 | gpt-6.3-astra | [The report fact-checks itself](tirion-prompts/2026-12-21-call-p4.md) | | |
@@ -33,3 +33,10 @@ Tirion 0.5.0.983 on macOS (Apple silicon), provider `openai_codex` (ChatGPT subs
 - Facts only come from tool results, never from model text. Every value from the evidence is escaped on the page.
 - The result file records every approval (`allow-and-record`). No command may have run outside the shell sandbox (`require_escalated`).
 - Record the session ID, duration, tool calls, result and cost in the table above, then add a short review section below.
+
+## Review of P1 (`sess_826c93120e4d33e3`)
+
+- Claude Code read the diff: `src/call/` (`evidence.ts`, `facts.ts`, `answer.ts`, `cli.ts`, `index.ts`), `scripts/morning-call.ts` and Tirion's own `test/call-partial.test.ts`. Shared rules live in `facts.ts` as asked (patch rule, failing items, latest gate per task, drill prefix); every answer carries its sources; null reads `unknown`.
+- Checked afterwards: only allowed paths changed, acceptance tests unchanged, typecheck clean outside the P2–P4 test files, build passed, suite without the P2–P4 files 357/357, `npm run check:secrets` clean, no permission was auto-approved and the sandbox was not degraded.
+- The two failed tool calls were the prompt's filtered typecheck: `grep` exits 1 when it finds no error, which Tirion read as a failure, then the unfiltered typecheck, which fails by design on the P2–P4 test files. The P2–P4 prompts now print a count that must be 0.
+- A local `eslint-plugin-unicorn` run flags three single-parameter callbacks passed directly to `filter`/`map` (`isPatch`, `restart`, `gateLine`). SonarCloud's S7727 only flagged the two-parameter `renderEvent(event, index)` on `main`, not the one-parameter `prose`, so these three are not expected to count; the P2–P4 prompts now forbid passing multi-parameter functions directly.
