@@ -16,6 +16,7 @@ export { startMorningCallServer, type MorningCallServer } from './server.js';
 export { isStoryQuestion, storyAnswer, storyLines, taskNumbers } from './story.js';
 export { unfinishedLine, unfinishedTasks, type UnfinishedTask } from './unfinished.js';
 export { textSpeechProvider, voiceAsk } from './voice.js';
+export { isWakeQuestion, wakeAnswer, WAKE_RULE } from './wake.js';
 export { runMain, runMorningCall } from './cli.js';
 export { describeEvent, searchEvidence, type EvidenceHit } from './search.js';
 export { loadRunEvidence, type RunEvidence } from './evidence.js';

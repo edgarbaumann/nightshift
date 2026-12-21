@@ -16,6 +16,7 @@ import { isRepeatQuestion, repeatAnswer } from './repeats.js';
 import { isRolesQuestion, rolesAnswer } from './roles.js';
 import { isStoryQuestion, storyAnswer } from './story.js';
 import { unfinishedLine, unfinishedTasks } from './unfinished.js';
+import { isWakeQuestion, wakeAnswer } from './wake.js';
 
 export const TOPICS = ['overview', 'changes', 'failures', 'recovery', 'gate', 'cost', 'next_action'] as const;
 export type Topic = typeof TOPICS[number];
@@ -239,6 +240,7 @@ export function answerQuestion(evidence: RunEvidence, question: string): Answer 
   if (isBlindSpotQuestion(question)) return blindSpotAnswer(evidence);
   if (isRolesQuestion(question)) return rolesAnswer(evidence);
   if (isQuietQuestion(question)) return quietAnswer(evidence);
+  if (isWakeQuestion(question)) return wakeAnswer(evidence);
   const topic = classifyQuestion(question);
   return topic ? answerTopic(evidence, topic) : refusal(evidence);
 }
