@@ -1,6 +1,6 @@
 # Morning Call
 
-> Status 2026-12-21: built by Tirion in steps P1 to P4 and merged with PR #18 ([log](tirion-sessions-call.md)). Step P5 (honest answers to questions with a false premise, a check for repeated work) is specified in `test/call-honesty.test.ts`.
+> Status 2026-12-21: built by Tirion in steps P1 to P5 ([log](tirion-sessions-call.md)); P1 to P4 merged with PR #18. Step P6 (the night as a short story) is specified in `test/call-story.test.ts`.
 
 Morning Call lets you **ask the night shift what happened** – typed or spoken – and get a short answer that **names its evidence**: an event ID from `runs/<shift_id>/events.jsonl` or a field of `summary.json`. If the evidence does not answer the question, Morning Call says so instead of guessing. It also reads a 30-second voice note of the night, starting with what went wrong.
 
