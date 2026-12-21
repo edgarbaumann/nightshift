@@ -39,6 +39,11 @@ export function parseTimestamp(iso: unknown): Date | null {
   return year >= 1970 && year <= 9999 ? instant : null;
 }
 
+/** "HH:MM" of an instant in UTC. */
+export function formatClock(instant: Date): string {
+  return instant.toISOString().slice(11, 16);
+}
+
 export function formatInstant(instant: Date | null): string {
   if (instant === null) return UNKNOWN;
   return `${instant.toISOString().slice(0, 16).replace('T', ' ')} UTC`;

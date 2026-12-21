@@ -35,16 +35,28 @@ function evidenceLink(href: string): string {
 
 function renderEvent(event: PreparedEvent, index: number): string {
   const parts = [`ID: ${prose(event.displayId)}`, `**${event.outcome}**`, ...event.details.map(prose)];
+  const lead = event.restart ? 'Process restart · ' : '';
   if (event.evidence) parts.push(event.evidence.href ? evidenceLink(event.evidence.href) : code(event.evidence.text));
   if (event.revision) parts.push(`commit ${code(event.revision)}`);
-  return `### Event ${index + 1}\n\n${parts.join('; ')}`;
+  return `### Event ${index + 1}\n\n${lead}${parts.join('; ')}`;
 }
 
-function timelineBody({ events, unreadable }: PreparedReport): string {
+/** A separator is not an event: it has no heading and no number. Its text is generated from numbers only. */
+function renderEvents(events: PreparedEvent[], separators: Map<number, string>): string {
+  const blocks = events.flatMap((event, index) => {
+    const block = renderEvent(event, index);
+    const quiet = separators.get(index);
+    return quiet === undefined ? [block] : [`*${quiet}*`, block];
+  });
+  return blocks.join('\n\n');
+}
+
+function timelineBody(report: PreparedReport): string {
+  const { events, unreadable } = report;
   let body: string;
   if (events === null) body = UNKNOWN;
   else if (events.length === 0) body = NO_EVENTS;
-  else body = events.map((event, index) => renderEvent(event, index)).join('\n\n');
+  else body = renderEvents(events, report.separators);
   return unreadable ? `${unreadable}\n\n${body}` : body;
 }
 
