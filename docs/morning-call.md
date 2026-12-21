@@ -24,7 +24,7 @@ Process restart at step 3 of 7 · test of task-1 (E5): Omega run omega-1 continu
 Sources: E5, E6, summary.restarts
 ```
 
-Questions it understands: overview, changes, failures, restart, quality gate, cost and next action, in English and a few German words. Anything else goes to a search over the evidence, which answers with "No direct answer. Closest evidence: …".
+Questions it understands: overview, changes, failures, restart, quality gate, cost, next action and report consistency, in English and a few German words. For other questions, the agent searches the evidence and can answer with "No direct answer. Closest evidence: …".
 
 ## The report fact-checks itself
 
@@ -36,7 +36,7 @@ Ask "Does the report match the log?" and Morning Call recomputes the numbers of 
 
 ## Why you can trust an answer
 
-- **The program finds the facts, the model only talks.** Every fact comes from code that reads the sanitized run files (`src/call/answer.ts`). The Omega agent can only pick a tool; its own text never replaces a tool result (tested with a model that claims "Everything passed and was merged!").
+- **The program finds the facts, the model only talks.** Every fact comes from code that reads the sanitized run files (`src/call/answer.ts` and `src/call/crosscheck.ts`). The Omega agent can only pick a tool; its own text never replaces a tool result (tested with a model that claims "Everything passed and was merged!").
 - **Unknown is unknown.** A missing value reads "unknown", never 0. "No failures recorded" and "the evidence does not say whether anything failed" are different answers.
 - **A drill is never a night.** Every answer from a drill starts with "Drill (test run)".
 - **Blocked is not passed.** A quality gate that did not run is reported as "not run, blocked".
@@ -46,7 +46,7 @@ Ask "Does the report match the log?" and Morning Call recomputes the numbers of 
 
 | Omega 1.5.0 feature | Where |
 | --- | --- |
-| `runAgent` with tools, one per topic plus `search_evidence` | `src/call/agent.ts` |
+| `runAgent` with tools, one per topic plus `search_evidence` and `cross_check` | `src/call/agent.ts` |
 | Memory ingestion and search without a model (`ingestMemoryDocument`, `InMemoryMemoryStore`) | `src/call/search.ts` |
 | Voice turn with a custom speech provider and a latency budget (`runOmegaVoiceTurn`) | `src/call/voice.ts` |
 | Trace of every run (`InMemoryTraceSink`: `tool.started`, `tool.finished`, …) | returned with each agent answer |
@@ -63,7 +63,7 @@ Offline, a scripted model picks the tool from the question, so the jury can run 
 ## Limits
 
 - Morning Call answers from the exported evidence only. If the exporter leaves a field `null`, the answer says "unknown".
-- The keyword router covers seven topics; other questions get the closest evidence, not an interpretation.
+- The keyword router checks for report consistency questions before the seven topics. For other questions, the agent offers the closest evidence, not an interpretation.
 - No live model is required or used by default.
 
 ## Demo (10–15 s in the team video, report part)

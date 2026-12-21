@@ -3,8 +3,9 @@ import {
 } from '../report/format.js';
 import { NO_FAILURES, NO_RESTARTS } from '../report/prepare.js';
 import type { ReportEvent } from '../report/types.js';
+import { crossCheckAnswer, isCrossCheckQuestion } from './crosscheck.js';
 import type { RunEvidence } from './evidence.js';
-import { drillPrefix, evidenceLink, failingItems, gateResult, isPatch, latestGates, quantity } from './facts.js';
+import { drillPrefix, evidenceLink, failingItems, gateResult, isPatch, latestGates, missingEventLog, quantity } from './facts.js';
 
 export const TOPICS = ['overview', 'changes', 'failures', 'recovery', 'gate', 'cost', 'next_action'] as const;
 export type Topic = typeof TOPICS[number];
@@ -32,7 +33,7 @@ export function classifyQuestion(question: string): Topic | null {
 type Reply = Pick<Answer, 'text' | 'sources'>;
 
 function timelineCounts({ events, notices }: RunEvidence): string {
-  if (notices.some((notice) => notice.startsWith('events.jsonl '))) return 'unknown tasks, unknown events';
+  if (missingEventLog(notices)) return 'unknown tasks, unknown events';
   const tasks = new Set(events.map((event) => event.task_id || ''));
   const count = tasks.has('') ? 'unknown tasks' : quantity(tasks.size, 'task');
   return `${count}, ${quantity(events.length, 'event')}`;
@@ -157,6 +158,7 @@ export function answerTopic(evidence: RunEvidence, topic: Topic): Answer {
 }
 
 export function answerQuestion(evidence: RunEvidence, question: string): Answer {
+  if (isCrossCheckQuestion(question)) return crossCheckAnswer(evidence);
   const topic = classifyQuestion(question);
   return topic ? answerTopic(evidence, topic) : refusal(evidence);
 }

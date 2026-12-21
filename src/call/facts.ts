@@ -37,8 +37,12 @@ export function failingItems({ summary, events }: RunEvidence, describe = descri
   return [...items.values()];
 }
 
-export function quantity(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+export function quantity(count: number, noun: string, plural = `${noun}s`): string {
+  return `${count} ${count === 1 ? noun : plural}`;
+}
+
+export function missingEventLog(notices: string[]): boolean {
+  return notices.some((notice) => notice.startsWith('events.jsonl '));
 }
 
 export function gateResult(outcome: EventOutcome) {
