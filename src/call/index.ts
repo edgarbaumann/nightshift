@@ -13,6 +13,7 @@ export { isRepeatQuestion, repeatAnswer } from './repeats.js';
 export { isRolesQuestion, rolesAnswer } from './roles.js';
 export { startMorningCallServer, type MorningCallServer } from './server.js';
 export { isStoryQuestion, storyAnswer, storyLines, taskNumbers } from './story.js';
+export { unfinishedLine, unfinishedTasks, type UnfinishedTask } from './unfinished.js';
 export { textSpeechProvider, voiceAsk } from './voice.js';
 export { runMain, runMorningCall } from './cli.js';
 export { describeEvent, searchEvidence, type EvidenceHit } from './search.js';

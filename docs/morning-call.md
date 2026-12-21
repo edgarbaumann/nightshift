@@ -46,6 +46,7 @@ Ask "Does the report match the log?" and Morning Call recomputes the numbers of 
 
 - **The program finds the facts, the model only talks.** Every fact comes from code that reads the sanitized run files (`src/call/answer.ts` and `src/call/crosscheck.ts`). The Omega agent can only pick a tool; its own text never replaces a tool result (tested with a model that claims "Everything passed and was merged!").
 - **Unknown is unknown.** A missing value reads "unknown", never 0. "No failures recorded" and "the evidence does not say whether anything failed" are different answers.
+- Morning Call reports a task that started but never finished even when the export records no failure.
 - **It says what the evidence does not record.** Morning Call lists empty fields, unreadable log lines and unknown results, citing the field, file or event it checked.
 - **A drill is never a night.** Every answer from a drill starts with "Drill (test run)".
 - **Blocked is not passed.** A quality gate that did not run is reported as "not run, blocked".
