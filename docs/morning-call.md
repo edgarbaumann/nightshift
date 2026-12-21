@@ -1,6 +1,6 @@
 # Morning Call
 
-> Status 2026-12-21: built by Tirion in steps P1 to P10 ([log](tirion-sessions-call.md)). P1 to P4 are merged with PR #18, P5 to P10 are in PR #20.
+> Status 2026-12-21: built by Tirion in steps P1 to P14 ([log](tirion-sessions-call.md)). P1 to P10 are merged (PR #18, PR #20); P11 to P14 are in the pull request from `feat/morning-call-p11`.
 
 Morning Call lets you **ask the night shift what happened** – typed or spoken – and get a short answer that **names its evidence**: an event ID from `runs/<shift_id>/events.jsonl` or a field of `summary.json`. If the evidence does not answer the question, Morning Call says so instead of guessing. It also reads a 30-second voice note of the night, starting with what went wrong.
 
@@ -32,7 +32,7 @@ Process restart at step 3 of 7 · test of task-1 (E5): Omega run omega-1 continu
 Sources: E5, E6, summary.restarts
 ```
 
-Questions it understands: overview, changes, failures, restart, quality gate, cost, next action, report consistency, repeated work ("Was any work repeated?"), the night’s story ("Walk me through the night"), individual events ("What is E9?"), individual tasks ("What happened to task 2?"), blind spots ("What don't you know?") and roles ("Who did what?"), in English and a few German words. On the page, click an event ID under an answer to see what happened at that event. For questions like "Why did the quality gate pass?", it corrects a false premise about gates, merges, failures or restarts and cites the evidence. For other questions, the agent searches the evidence and can answer with "No direct answer. Closest evidence: …".
+Questions it understands: overview, changes, failures, restart, quality gate, cost, next action, report consistency, repeated work ("Was any work repeated?"), the night’s story ("Walk me through the night"), individual events ("What is E9?"), individual tasks ("What happened to task 2?"), blind spots ("What don't you know?"), roles ("Who did what?"), quiet stretches ("When was it quiet?") and urgency ("Should you have woken me?"), in English and a few German words. The wake rule is: "I only wake you when a step needs a person, the process restarts three times or more, or the budget runs out." On the page, click an event ID under an answer to see what happened at that event. For questions like "Why did the quality gate pass?", it corrects a false premise about gates, merges, failures or restarts and cites the evidence. For other questions, the agent searches the evidence and can answer with "No direct answer. Closest evidence: …".
 
 ## The report fact-checks itself
 
@@ -46,6 +46,7 @@ Ask "Does the report match the log?" and Morning Call recomputes the numbers of 
 
 - **The program finds the facts, the model only talks.** Every fact comes from code that reads the sanitized run files (`src/call/answer.ts` and `src/call/crosscheck.ts`). The Omega agent can only pick a tool; its own text never replaces a tool result (tested with a model that claims "Everything passed and was merged!").
 - **Unknown is unknown.** A missing value reads "unknown", never 0. "No failures recorded" and "the evidence does not say whether anything failed" are different answers.
+- Morning Call reports a task that started but never finished even when the export records no failure.
 - **It says what the evidence does not record.** Morning Call lists empty fields, unreadable log lines and unknown results, citing the field, file or event it checked.
 - **A drill is never a night.** Every answer from a drill starts with "Drill (test run)".
 - **Blocked is not passed.** A quality gate that did not run is reported as "not run, blocked".

@@ -11,9 +11,12 @@ import {
   drillPrefix, failingItems, failureLines, gateLine, isPatch, latestGates, missingEventLog, quantity, reusedIds,
 } from './facts.js';
 import { checkPremise } from './premise.js';
+import { isQuietQuestion, quietAnswer } from './quiet.js';
 import { isRepeatQuestion, repeatAnswer } from './repeats.js';
 import { isRolesQuestion, rolesAnswer } from './roles.js';
 import { isStoryQuestion, storyAnswer } from './story.js';
+import { unfinishedLine, unfinishedTasks } from './unfinished.js';
+import { isWakeQuestion, wakeAnswer } from './wake.js';
 
 export const TOPICS = ['overview', 'changes', 'failures', 'recovery', 'gate', 'cost', 'next_action'] as const;
 export type Topic = typeof TOPICS[number];
@@ -98,20 +101,34 @@ function blockedSteps(events: ReportEvent[]): Reply | null {
   const details = [...groups].map(([name, ids]) => `${name} (${ids.join(', ')})`).join('; ');
   const verb = sources.length === 1 ? 'was' : 'were';
   return {
-    text: `No step is recorded as failed, but ${quantity(sources.length, 'step')} ${verb} blocked: ${details}.`,
+    text: `${quantity(sources.length, 'step')} ${verb} blocked: ${details}`,
     sources,
   };
+}
+
+function noRecordedFailures(evidence: RunEvidence): Reply {
+  const unfinished = unfinishedTasks(evidence);
+  const clauses: string[] = [];
+  const sources = unfinished.map(({ last }) => last.event_id);
+  if (unfinished.length) {
+    const details = unfinished.map(unfinishedLine).join('; ');
+    clauses.push(`${quantity(unfinished.length, 'task')} did not finish: ${details}`);
+  }
+  const blocked = blockedSteps(evidence.events);
+  if (blocked) {
+    clauses.push(blocked.text);
+    sources.push(...blocked.sources);
+  }
+  if (clauses.length) return { text: `No step is recorded as failed, but ${clauses.join(', and ')}.`, sources };
+  const recorded = evidence.summary?.failures;
+  if (Array.isArray(recorded) && !recorded.length) return { text: NO_FAILURES, sources: ['summary.failures'] };
+  return { text: 'The evidence does not say whether anything failed.', sources: [] };
 }
 
 function failures(evidence: RunEvidence): Reply {
   const recorded = evidence.summary?.failures;
   const items = failingItems(evidence);
-  if (!items.length) {
-    const blocked = blockedSteps(evidence.events);
-    if (blocked) return blocked;
-    if (Array.isArray(recorded) && !recorded.length) return { text: NO_FAILURES, sources: ['summary.failures'] };
-    return { text: 'The evidence does not say whether anything failed.', sources: [] };
-  }
+  if (!items.length) return noRecordedFailures(evidence);
   const sources = items.map((item) => item.event_id);
   if (Array.isArray(recorded) && recorded.length) sources.unshift('summary.failures');
   return { text: failureLines(items), sources };
@@ -222,6 +239,8 @@ export function answerQuestion(evidence: RunEvidence, question: string): Answer 
   if (isStoryQuestion(question)) return storyAnswer(evidence);
   if (isBlindSpotQuestion(question)) return blindSpotAnswer(evidence);
   if (isRolesQuestion(question)) return rolesAnswer(evidence);
+  if (isQuietQuestion(question)) return quietAnswer(evidence);
+  if (isWakeQuestion(question)) return wakeAnswer(evidence);
   const topic = classifyQuestion(question);
   return topic ? answerTopic(evidence, topic) : refusal(evidence);
 }
