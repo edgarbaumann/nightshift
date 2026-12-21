@@ -7,6 +7,7 @@ export { CALL_PAGE_SCRIPT, CALL_PAGE_STYLE, renderCallPage } from './page.js';
 export { checkPremise, PREMISE_PREFIX } from './premise.js';
 export { isRepeatQuestion, repeatAnswer } from './repeats.js';
 export { startMorningCallServer, type MorningCallServer } from './server.js';
+export { isStoryQuestion, storyAnswer, taskNumbers } from './story.js';
 export { textSpeechProvider, voiceAsk } from './voice.js';
 export { runMain, runMorningCall } from './cli.js';
 export { describeEvent, searchEvidence, type EvidenceHit } from './search.js';
