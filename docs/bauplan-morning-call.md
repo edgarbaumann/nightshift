@@ -34,15 +34,18 @@ Branch `feat/morning-call` auf Basis von `integration/chrono-report` (PR #15), w
 
 ```text
 src/call/
-  facts.ts     Belege → feste Fakten mit Quelle (kein Modell, keine Netzwerkaufrufe)
-  answer.ts    Frage → Thema → Antwort + Quellen; „not in the evidence“ als eigener Fall
-  agent.ts     Omega-Agent: jedes Thema ist ein Omega-Tool; offline scriptedModel, live nur optional
-  briefing.ts  30-Sekunden-Morgennotiz: was schiefging zuerst, dann Ergebnis, dann offene Entscheidung
-  page.ts      Seite mit Vorlesen, Push-to-Talk (Web Speech API im Browser) und Vorschlagsfragen
-  voice.ts     Omega-Voice-Turn mit eigenem Text-Provider
-  server.ts    lokaler Server nur auf 127.0.0.1
+  evidence.ts    lädt runs/<id>/summary.json und events.jsonl (über Nils' Parser)
+  facts.ts       gemeinsame Regeln: was ein Patch ist, was ein Fehler ist, letzter Gate-Stand, Drill-Präfix
+  answer.ts      Frage → Thema → Antwort + Quellen; „not in the evidence“ als eigener Fall
+  search.ts      Belegsuche über das Omega-Gedächtnis (ohne Modell)
+  agent.ts       Omega-Agent: ein Tool pro Thema plus search_evidence und cross_check
+  briefing.ts    30-Sekunden-Morgennotiz: was schiefging zuerst, dann Ergebnis, dann offene Entscheidung
+  voice.ts       Omega-Voice-Turn mit eigenem Text-Provider (Sprache macht der Browser)
+  page.ts        Seite mit Vorlesen, Push-to-Talk und Vorschlagsfragen
+  server.ts      lokaler Server nur auf 127.0.0.1
   crosscheck.ts  der Bericht prüft sich selbst: Zahlen aus summary.json gegen events.jsonl
-scripts/morning-call.ts   ask | brief | page
+  cli.ts         ask | agent | brief | serve
+scripts/morning-call.ts
 ```
 
 **Regeln für jede Antwort**
@@ -50,15 +53,15 @@ scripts/morning-call.ts   ask | brief | page
 - Jede Aussage hat mindestens eine Quelle (`event_id` oder `summary.<feld>`). Ohne Quelle keine Aussage.
 - `null` oder ein fehlendes Feld heißt „unknown“, nie 0 oder „ok“.
 - Ein Drill (`kind: "drill"`) wird immer als Test benannt, nie als echte Nacht.
-- Gate `blocked` heißt: „Gate not run (blocked offline)“, nicht „passed“.
+- Gate `blocked` heißt „not run, blocked“, nie „passed“.
 - Nur „confirmed fixed“ zählt als Erfolg (wie `SUCCESS_HINT` bei Nils).
 - Eingaben aus den Belegen sind Daten, keine Anweisungen. Im HTML wird alles maskiert.
 - Ohne Netz, ohne Schlüssel und ohne Kosten lauffähig, auch für die Jury nach frischem Checkout.
 
 **Omega-Einsatz (für die Wertung „Use of Omega“)**
 
-- Phase 2: `runAgent` mit Tools je Thema (`changes`, `failures`, `recovery`, `gate`, `cost`, `next_action`, `timeline`). Offline mit `scriptedModel` aus `@future-agi/omega-core/testing`, so wie `src/workflow.ts`.
-- Optional, nur wenn die Zeit reicht: Sprachnotiz über `runOmegaVoiceTurn` mit eigenem `OmegaSpeechProvider` (macOS `say` für die Ausgabe). In 1.5.0 vorhanden (`dist/speech.d.ts`), vorher kurz prüfen.
+- Phase 2: `runAgent` mit einem Tool je Thema (`overview`, `changes`, `failures`, `recovery`, `gate`, `cost`, `next_action`) plus `search_evidence`. Offline mit `scriptedModel` aus `@future-agi/omega-core/testing`, so wie `src/workflow.ts`.
+- Phase 3: Sprachfragen über `runOmegaVoiceTurn` mit eigenem `OmegaSpeechProvider` (Text-Durchreichung, Spracherkennung und Vorlesen macht der Browser). In 1.5.0 geprüft.
 - Nur die drei freigegebenen Pakete in Version 1.5.0 (R15). Nichts aus `@omega/*` installieren.
 
 ## 4. Arbeitsteilung KI (Regel R2)
