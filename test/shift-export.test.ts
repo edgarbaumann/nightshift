@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { chronoShiftFindings } from '../src/chrono-shift.js';
 import { runCli } from '../src/cli.js';
+import { checkRunDirectory, writeMorningReport } from '../src/report/index.js';
 import { exportShift } from '../src/shift-export.js';
 import { runShift } from '../src/shift.js';
 import { caseDir, save } from '../src/state.js';
@@ -40,7 +41,7 @@ test('export projects a closed shift into one allowlisted pair of files', async 
     const jsonl = readFileSync(join(target, 'events.jsonl'), 'utf8');
     expect(summaryText + jsonl).not.toContain(privateValue);
     expect(summaryText + jsonl).not.toContain('offline-complete');
-    expect(JSON.parse(summaryText)).toMatchObject({ shift_id: id, kind: 'drill', attempts: 3, duration_ms: 3_000, checks: 3,
+    expect(JSON.parse(summaryText)).toMatchObject({ shift_id: id, kind: 'drill', attempts: 3, restarts: 0, duration_ms: 3_000, checks: 3,
       confirmed_fixed: 0, cost_usd: { spent: 0.09, reserved_open: 0, budget: 2 } });
     const events = jsonl.trimEnd().split('\n').map(line => JSON.parse(line));
     expect(events).toHaveLength(24);
@@ -49,8 +50,74 @@ test('export projects a closed shift into one allowlisted pair of files', async 
     expect(events.filter(event => event.step_name === 'gate').every(event => event.outcome === 'blocked' && event.evidence === null)).toBe(true);
     expect(events.every(event => event.shift_id === id && !event.process_change && event.previous_omega_run_id === null)).toBe(true);
     expect(events.map(event => event.timestamp)).toEqual(events.map(event => event.timestamp).sort());
+    expect(checkRunDirectory(target)).toEqual({ ok: true, problems: [] });
     expect(() => exportShift(id)).toThrow('already exists');
     expect(readFileSync(join(target, 'events.jsonl'), 'utf8')).toBe(jsonl);
+  } finally {
+    rmSync(input, { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test('export records a restart during the second task at the resume time', async () => {
+  const id = `export-resume-${randomUUID()}`;
+  const target = join('runs', id);
+  const start = Date.UTC(2026, 11, 20);
+  let now = start;
+  let interrupted = false;
+  const clock = { now: () => now, wait: async (ms: number) => { now += ms; } };
+  const work = async (item: string, task: string) => {
+    now += 1_000;
+    if (task === 'fixture-2' && !interrupted) {
+      interrupted = true;
+      throw Error('interrupted');
+    }
+    mkdirSync(item, { recursive: true });
+    save(join(item, 'prepare.outcome.json'), 'fixture-ready');
+  };
+  try {
+    await expect(runShift(id, { clock, minutes: 1, work })).rejects.toThrow('interrupted');
+    now += 5_000;
+    const resumed = now;
+    await runShift(id, { clock, work });
+    exportShift(id);
+    const events = readFileSync(join(target, 'events.jsonl'), 'utf8').trimEnd().split('\n').map(line => JSON.parse(line));
+    expect(events.filter(event => event.process_change)).toEqual([{
+      event_id: 'E4', timestamp: new Date(resumed).toISOString(), elapsed_ms: resumed - start,
+      shift_id: id, run_id: id, task_id: 'fixture-2', process_change: true, previous_omega_run_id: null,
+      omega_run_id: '', stage: 'task', step: null, step_name: null, checkpoint: null, revision: null,
+      outcome: 'started', attempt: 'a1', evidence: null,
+    }]);
+    expect(events.map(event => event.event_id)).toEqual(['E1', 'E2', 'E3', 'E4', 'E5']);
+    expect(JSON.parse(readFileSync(join(target, 'summary.json'), 'utf8'))).toMatchObject({ restarts: 1, attempts: 2 });
+    expect(checkRunDirectory(target)).toEqual({ ok: true, problems: [] });
+    expect(readFileSync(writeMorningReport(target).path, 'utf8')).toContain('Process restarts: 1');
+  } finally {
+    rmSync(caseDir(id), { recursive: true, force: true });
+    rmSync(target, { recursive: true, force: true });
+  }
+});
+
+test('idle resumes use the next started task or count only when none follows', () => {
+  const id = `export-idle-${randomUUID()}`;
+  const input = caseDir(id);
+  const target = join('runs', id);
+  try {
+    mkdirSync(input, { recursive: true });
+    save(join(input, 'shift.json'), { id, deadline: 100, events: [
+      { kind: 'opened', at: 0 }, { kind: 'task-started', at: 1, task: 'fixture-1' },
+      { kind: 'task-completed', at: 2, task: 'fixture-1' }, { kind: 'resumed', at: 3 },
+      { kind: 'heartbeat', at: 4 }, { kind: 'task-started', at: 5, task: 'fixture-2' },
+      { kind: 'task-completed', at: 6, task: 'fixture-2' }, { kind: 'resumed', at: 7 }, { kind: 'closed', at: 100 },
+    ] });
+    exportShift(id);
+    const events = readFileSync(join(target, 'events.jsonl'), 'utf8').trimEnd().split('\n').map(line => JSON.parse(line));
+    expect(events).toMatchObject([
+      { task_id: 'fixture-1', process_change: false },
+      { task_id: 'fixture-2', process_change: true, elapsed_ms: 3 },
+      { task_id: 'fixture-2', process_change: false, elapsed_ms: 5 },
+    ]);
+    expect(JSON.parse(readFileSync(join(target, 'summary.json'), 'utf8')).restarts).toBe(2);
   } finally {
     rmSync(input, { recursive: true, force: true });
     rmSync(target, { recursive: true, force: true });

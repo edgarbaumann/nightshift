@@ -1,7 +1,7 @@
 import { existsSync, lstatSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LocalAzureAdapter } from './azure-local.js';
-import { readShift } from './shift.js';
+import { readShift, type Journal } from './shift.js';
 import { caseDir, itemDir, load, outcome, steps, type Step } from './state.js';
 
 const isRevision = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{40}$/.test(value);
@@ -20,50 +20,67 @@ const reportOutcome = (step: Step, value: unknown, revision: string | null) => {
   }
 };
 
+type Counts = { proposed: number; checked: number; verified: number };
+
+// Saved checkpoints are observations at task completion, not reconstructed step times.
+function checkpoints(item: string, local: boolean, counts: Counts) {
+  const saved = new Map(steps.map(step => [step, outcome(item, step)]));
+  const fix = saved.get('fix');
+  const revision = isRevision(fix) ? fix : null;
+  const omega = load<{ omegaRunId?: unknown }>(join(item, 'checkpoint.json'))?.omegaRunId;
+  return steps.flatMap(step => {
+    const value = saved.get(step);
+    const state = reportOutcome(step, value, revision);
+    if (!state) return [];
+    if (step === 'fix' && revision) counts.proposed++;
+    if (step === 'test' && !local) counts.checked++;
+    if (step === 'verify' && revision && !local) counts.verified++;
+    const stepRevision = (step === 'prepare' || step === 'fix') && isRevision(value) ? value : null;
+    const omegaId = step === 'finalize' && isOmegaId(omega) ? omega : '';
+    return [{ step, state, revision: stepRevision, omegaId }];
+  });
+}
+
+function projectEvents(dir: string, shift: Journal) {
+  const { id } = shift;
+  const started = shift.events[0].at;
+  const starts = shift.events.filter(entry => entry.kind === 'task-started');
+  const events = [];
+  let completed = 0;
+  let restarts = 0;
+  const counts = { proposed: 0, checked: 0, verified: 0 };
+  const local = shift.plan?.mode === 'chrono-local';
+  for (const entry of shift.events) {
+    const resumed = entry.kind === 'resumed';
+    if (resumed) restarts++;
+    // Tasks are serial: the first uncompleted start is either active or next.
+    const task = resumed ? starts[completed]?.task : entry.task;
+    if (!task) continue;
+    const event = (step: Step | null, state: string, revision: string | null, omegaId: string) => ({
+      event_id: `E${events.length + 1}`, timestamp: timestamp(entry.at), elapsed_ms: entry.at - started,
+      shift_id: id, run_id: id, task_id: task, omega_run_id: omegaId, previous_omega_run_id: null,
+      process_change: resumed, stage: step ? 'checkpoint' : 'task', step: step ? steps.indexOf(step) + 1 : null,
+      step_name: step, outcome: state, attempt: 'a1', checkpoint: step, revision, evidence: null,
+    });
+    if (resumed || entry.kind === 'task-started') {
+      events.push(event(null, 'started', null, ''));
+      continue;
+    }
+    completed++;
+    for (const { step, state, revision, omegaId } of checkpoints(itemDir(dir, task), local, counts)) {
+      events.push(event(step, state, revision, omegaId));
+    }
+  }
+  return { events, attempts: starts.length, restarts, ...counts };
+}
+
 export function exportShift(id: string): string {
   const dir = caseDir(id);
   const shift = readShift(id);
   const last = shift?.events.at(-1);
   if (!shift || last?.kind !== 'closed') throw Error('Only finalized shifts can be exported');
   const started = shift.events[0].at;
-  const events = [];
-  let attempts = 0;
-  let proposed = 0;
-  let checked = 0;
-  let verified = 0;
-  for (const entry of shift.events) {
-    if (!entry.task) continue;
-    const task = entry.task;
-    const item = itemDir(dir, task);
-    const event = (step: Step | null, state: string, revision: string | null, omegaId: string) => ({
-      event_id: `E${events.length + 1}`, timestamp: timestamp(entry.at), elapsed_ms: entry.at - started,
-      shift_id: id, run_id: id, task_id: task, omega_run_id: omegaId, previous_omega_run_id: null,
-      process_change: false, stage: step ? 'checkpoint' : 'task', step: step ? steps.indexOf(step) + 1 : null,
-      step_name: step, outcome: state, attempt: 'a1', checkpoint: step, revision, evidence: null,
-    });
-    if (entry.kind === 'task-started') {
-      attempts++;
-      events.push(event(null, 'started', null, ''));
-      continue;
-    }
-    if (entry.kind !== 'task-completed') continue;
-    const saved = new Map(steps.map(step => [step, outcome(item, step)]));
-    const fix = saved.get('fix');
-    const revision = isRevision(fix) ? fix : null;
-    const omega = load<{ omegaRunId?: unknown }>(join(item, 'checkpoint.json'))?.omegaRunId;
-    // Older shifts only record task-boundary times. These rows are observations at
-    // completion, not reconstructed step start times or restart evidence.
-    for (const step of steps) {
-      const value = saved.get(step);
-      const state = reportOutcome(step, value, revision);
-      if (!state) continue;
-      if (step === 'fix' && revision) proposed++;
-      if (step === 'test' && shift.plan?.mode !== 'chrono-local') checked++;
-      if (step === 'verify' && revision && shift.plan?.mode !== 'chrono-local') verified++;
-      const stepRevision = (step === 'prepare' || step === 'fix') && isRevision(value) ? value : null;
-      events.push(event(step, state, stepRevision, step === 'finalize' && isOmegaId(omega) ? omega : ''));
-    }
-  }
+  const { events, attempts, restarts, proposed, checked, verified } = projectEvents(dir, shift);
   const budgetPath = join(dir, 'azure-budget.json');
   const azure = shift.plan?.mode === 'chrono-azure' || shift.plan?.mode === 'chrono-azure-probe';
   const budget = azure && existsSync(budgetPath) ? new LocalAzureAdapter(budgetPath).snapshot() : null;
@@ -72,7 +89,7 @@ export function exportShift(id: string): string {
     shift_id: id, kind: shift.plan?.mode === 'chrono-azure' ? 'night' : 'drill',
     started_at: timestamp(started), ended_at: timestamp(last.at), duration_ms: last.at - started,
     interventions: null, gaps: null, first_tirion_action: null, last_tirion_action: null,
-    attempts, checks: checked, restarts: null, proposed, verified, merged: 0, confirmed_fixed: 0, failures: null,
+    attempts, checks: checked, restarts, proposed, verified, merged: 0, confirmed_fixed: 0, failures: null,
     cost_usd: budget ? { spent: budget.spentCents / 100, reserved_open: budget.reservedCents / 100, budget: budget.limitCents / 100 } : null,
     next_action: shift.plan?.mode === 'chrono-local' && finalEvent
       ? { text: 'Local rehearsal: replacement responses and exact diffs only; no Azure use or Docker results in this shift.', event_id: finalEvent.event_id }
