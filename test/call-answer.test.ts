@@ -397,7 +397,10 @@ describe('contract with the shift exporter', () => {
       expect(changes.text).toMatch(/^Drill \(test run\): Task .+: patch ddddddd \(E\d+\)\./);
       expect(changes.sources.filter((source) => /^E\d+$/.test(source))).toHaveLength(3);
       expect(answerQuestion(evidence, 'Did the quality gate pass?').text).toContain('quality gate not run, blocked');
-      expect(answerQuestion(evidence, 'Any errors?').known).toBe(false);
+      // Spec change in P9: blocked steps are named when nothing is recorded as failed.
+      expect(answerQuestion(evidence, 'Any errors?')).toMatchObject({ known: true });
+      expect(answerQuestion(evidence, 'Any errors?').text)
+        .toMatch(/^Drill \(test run\): No step is recorded as failed, but \d+ steps were blocked: publish \(E\d+/);
     } finally {
       rmSync(caseDir(id), { recursive: true, force: true });
       rmSync(join('runs', id), { recursive: true, force: true });
