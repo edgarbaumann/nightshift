@@ -6,7 +6,7 @@ Save actual unattended-run logs and a morning report here. Keep the deliberate s
 
 Run `npm run nightshift -- export --id <shift-id>` to create `runs/<shift-id>/summary.json` and `events.jsonl` together. The command refuses an open shift or an existing export directory. It does not publish to GitHub or modify the saved shift.
 
-The export contains allowlisted fields only. For existing journals, completed step results are checkpoint observations at the recorded task completion time; they are not a reconstruction of step timings, reused steps or process changes. Unknown data is left unset or null. A local Chrono rehearsal is labelled `drill`; its simulated budget and diff-only checks are not reported as Azure costs or Docker checks.
+The export contains allowlisted fields only. For existing journals, completed step results are checkpoint observations at the recorded task completion time; they are not a reconstruction of step timings, reused steps or process changes. Restarts come from the journal’s `resumed` entries; Omega run IDs before and after a restart are unknown and left null or empty. Unknown data is left unset or null. A local Chrono rehearsal is labelled `drill`; its simulated budget and diff-only checks are not reported as Azure costs or Docker checks.
 
 ## Check and render with the frontend
 
