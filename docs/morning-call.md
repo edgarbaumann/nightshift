@@ -1,6 +1,6 @@
 # Morning Call
 
-> Status 2026-12-21: built by Tirion in steps P1 to P5 ([log](tirion-sessions-call.md)); P1 to P4 merged with PR #18. Step P6 (the night as a short story) is specified in `test/call-story.test.ts`.
+> Built by Tirion in steps P1 to P10 ([log](tirion-sessions-call.md)). The roles answer and FAQ are specified in `test/call-roles.test.ts`.
 
 Morning Call lets you **ask the night shift what happened** – typed or spoken – and get a short answer that **names its evidence**: an event ID from `runs/<shift_id>/events.jsonl` or a field of `summary.json`. If the evidence does not answer the question, Morning Call says so instead of guessing. It also reads a 30-second voice note of the night, starting with what went wrong.
 
@@ -16,7 +16,10 @@ node --import tsx scripts/morning-call.ts brief "$run"                          
 node --import tsx scripts/morning-call.ts serve "$run"                                  # P3, page with voice on 127.0.0.1
 node --import tsx scripts/morning-call.ts ask   "$run" "Does the report match the log?" # P4, the report fact-checks itself
 node --import tsx scripts/morning-call.ts eval  "$run"                                  # P8, twelve offline Omega checks
+node --import tsx scripts/morning-call.ts faq   "$run"                                  # P10, all nine answers and the eval
 ```
+
+`faq` prints every suggested question in page order, each answer and its sources, then the Omega eval result. The last question, **Who did what?**, uses the event log to show Tirion’s fixes, verification decisions, how Omega continued after restarts or reused work, and the latest SonarQube gate for each task.
 
 `eval` asks twelve questions against the selected run. A passing run prints `Omega eval: 12 of 12 cases passed.` Otherwise it lists the failed cases and each judge’s reason, then exits with status 1.
 
@@ -27,7 +30,7 @@ Process restart at step 3 of 7 · test of task-1 (E5): Omega run omega-1 continu
 Sources: E5, E6, summary.restarts
 ```
 
-Questions it understands: overview, changes, failures, restart, quality gate, cost, next action, report consistency, repeated work ("Was any work repeated?"), the night’s story ("Walk me through the night"), individual events ("What is E9?"), individual tasks ("What happened to task 2?") and blind spots ("What don't you know?"), in English and a few German words. On the page, click an event ID under an answer to see what happened at that event. For questions like "Why did the quality gate pass?", it corrects a false premise about gates, merges, failures or restarts and cites the evidence. For other questions, the agent searches the evidence and can answer with "No direct answer. Closest evidence: …".
+Questions it understands: overview, changes, failures, restart, quality gate, cost, next action, report consistency, repeated work ("Was any work repeated?"), the night’s story ("Walk me through the night"), individual events ("What is E9?"), individual tasks ("What happened to task 2?"), blind spots ("What don't you know?") and roles ("Who did what?"), in English and a few German words. On the page, click an event ID under an answer to see what happened at that event. For questions like "Why did the quality gate pass?", it corrects a false premise about gates, merges, failures or restarts and cites the evidence. For other questions, the agent searches the evidence and can answer with "No direct answer. Closest evidence: …".
 
 ## The report fact-checks itself
 
@@ -79,3 +82,4 @@ Offline, a stateless `functionModel` picks the tool from the redacted question, 
 2. Press **Speak** and ask "What happened at the restart?": the answer names the event of the restart and the reused step.
 3. Ask "Did the quality gate pass?": the answer shows the SonarQube link of the checked task, or says the gate did not run.
 4. Press **Does the report match the log?**: the report checks its own numbers against the log.
+5. With `run` set to the real night’s run directory, run `node --import tsx scripts/morning-call.ts faq "$run"`. Show the event IDs under **Who did what?** and the Omega eval result below it.

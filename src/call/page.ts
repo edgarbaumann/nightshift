@@ -2,10 +2,11 @@ import { escapeHtml, UNKNOWN } from '../report/format.js';
 import type { Briefing } from './briefing.js';
 import type { RunEvidence } from './evidence.js';
 
-const questions = [
+export const CALL_QUESTIONS = [
   'What went wrong?', 'What happened at the restart?', 'Did the quality gate pass?', 'What should I do next?',
   'Does the report match the log?', 'Was any work repeated?', 'Walk me through the night', "What don't you know?",
-];
+  'Who did what?',
+] as const;
 
 function runLabel({ summary }: RunEvidence): string {
   if (!summary) return 'Run summary missing';
@@ -17,7 +18,7 @@ function runLabel({ summary }: RunEvidence): string {
 export function renderCallPage(evidence: RunEvidence, briefing: Briefing): string {
   const id = evidence.summary?.shift_id ?? evidence.events[0]?.shift_id;
   const shift = escapeHtml(typeof id === 'string' ? id : UNKNOWN);
-  const suggestions = questions.map((question) => {
+  const suggestions = CALL_QUESTIONS.map((question) => {
     const text = escapeHtml(question);
     return `<button type="button" class="suggestion" data-question="${text}">${text}</button>`;
   }).join('\n');

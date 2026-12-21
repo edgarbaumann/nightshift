@@ -1,11 +1,10 @@
 import { formatStep, UNKNOWN } from '../report/format.js';
-import type { EventOutcome, ReportEvent } from '../report/types.js';
+import type { ReportEvent } from '../report/types.js';
 import type { Answer } from './answer.js';
 import type { RunEvidence } from './evidence.js';
-import { drillPrefix, missingEventLog, quantity, restartDetail, restartIds, reusedIds } from './facts.js';
+import { drillPrefix, isFinishedStep, missingEventLog, quantity, restartDetail, restartIds, reusedIds } from './facts.js';
 
 const keywords = ['repeat', 'twice', 'redo', 'redone', 'duplicate', 'wiederholt', 'doppelt', 'zweimal'];
-const completed = new Set<EventOutcome>(['finished', 'accept', 'reject', 'blocked']);
 
 export function isRepeatQuestion(question: string): boolean {
   const text = question.trim().toLowerCase();
@@ -17,7 +16,7 @@ type StepGroup = { first: ReportEvent; ids: string[] };
 function completedSteps(events: ReportEvent[]): StepGroup[] {
   const groups = new Map<string, StepGroup>();
   for (const event of events) {
-    if (event.process_change === true || typeof event.step !== 'number' || !completed.has(event.outcome)) continue;
+    if (!isFinishedStep(event)) continue;
     const key = JSON.stringify([event.task_id, event.attempt, event.step]);
     const group = groups.get(key);
     if (group) group.ids.push(event.event_id);

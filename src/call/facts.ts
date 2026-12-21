@@ -11,6 +11,16 @@ const failureVerbs = new Map<EventOutcome, string>([
   ['failed', 'failed'], ['reject', 'was rejected'], ['needs_human', 'needs a human'],
 ]);
 
+export function isUnfinishedFix(event: ReportEvent): boolean {
+  return event.step_name === 'fix' && failureVerbs.has(event.outcome);
+}
+
+const completed = new Set<EventOutcome>(['finished', 'accept', 'reject', 'blocked']);
+
+export function isFinishedStep(event: ReportEvent): boolean {
+  return event.process_change !== true && typeof event.step === 'number' && completed.has(event.outcome);
+}
+
 export function evidenceLink(url: string | null): string {
   return typeof url === 'string' && /^https?:\/\//i.test(url) && URL.canParse(url) ? ` · ${url}` : '';
 }

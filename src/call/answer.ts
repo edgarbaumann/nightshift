@@ -12,6 +12,7 @@ import {
 } from './facts.js';
 import { checkPremise } from './premise.js';
 import { isRepeatQuestion, repeatAnswer } from './repeats.js';
+import { isRolesQuestion, rolesAnswer } from './roles.js';
 import { isStoryQuestion, storyAnswer } from './story.js';
 
 export const TOPICS = ['overview', 'changes', 'failures', 'recovery', 'gate', 'cost', 'next_action'] as const;
@@ -220,6 +221,7 @@ export function answerQuestion(evidence: RunEvidence, question: string): Answer 
   if (task) return taskAnswer(evidence, task);
   if (isStoryQuestion(question)) return storyAnswer(evidence);
   if (isBlindSpotQuestion(question)) return blindSpotAnswer(evidence);
+  if (isRolesQuestion(question)) return rolesAnswer(evidence);
   const topic = classifyQuestion(question);
   return topic ? answerTopic(evidence, topic) : refusal(evidence);
 }
