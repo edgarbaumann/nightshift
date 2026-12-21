@@ -82,9 +82,31 @@ function eventLine(group: ReportEvent[], numbers: Map<string, number>): StoryLin
   return { text: `${label}: ${turns.join('; ')}.`, sources };
 }
 
-function storyLines({ events, summary }: RunEvidence): StoryLine[] {
+export function storyLines({ events }: RunEvidence): (StoryLine & { task: string })[] {
   const numbers = taskNumbers(events);
-  const lines = groupEvents(events).map((group) => eventLine(group, numbers));
+  return groupEvents(events).map((group) => ({
+    task: group[0].task_id ?? '',
+    ...eventLine(group, numbers),
+  }));
+}
+
+export function storyFromLines(evidence: RunEvidence, lines: StoryLine[]): Answer {
+  return {
+    topic: null, known: true,
+    text: drillPrefix(evidence) + lines.map((line) => line.text).join(' '),
+    sources: lines.flatMap((line) => line.sources),
+  };
+}
+
+export function storyAnswer(evidence: RunEvidence): Answer {
+  const missing = missingEventLog(evidence.notices);
+  if (missing || !evidence.events.length) {
+    const reason = missing ? 'is missing' : 'has no events';
+    const text = `${drillPrefix(evidence)}The event log ${reason}, so there is no story to tell.`;
+    return { topic: null, known: false, text, sources: [] };
+  }
+  const { summary } = evidence;
+  const lines: StoryLine[] = storyLines(evidence);
   const start = formatTimestamp(summary?.started_at);
   if (start !== UNKNOWN) lines.unshift({ text: `Shift started at ${start}.`, sources: ['summary.started_at'] });
   const end = formatTimestamp(summary?.ended_at);
@@ -97,21 +119,5 @@ function storyLines({ events, summary }: RunEvidence): StoryLine[] {
     }
     lines.push({ text: `${text}.`, sources });
   }
-  return lines;
-}
-
-export function storyAnswer(evidence: RunEvidence): Answer {
-  const prefix = drillPrefix(evidence);
-  const missing = missingEventLog(evidence.notices);
-  if (missing || !evidence.events.length) {
-    const reason = missing ? 'is missing' : 'has no events';
-    const text = `${prefix}The event log ${reason}, so there is no story to tell.`;
-    return { topic: null, known: false, text, sources: [] };
-  }
-  const lines = storyLines(evidence);
-  return {
-    topic: null, known: true,
-    text: prefix + lines.map((line) => line.text).join(' '),
-    sources: lines.flatMap((line) => line.sources),
-  };
+  return storyFromLines(evidence, lines);
 }

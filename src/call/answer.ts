@@ -5,6 +5,7 @@ import { NO_FAILURES, NO_RESTARTS } from '../report/prepare.js';
 import type { ReportEvent } from '../report/types.js';
 import { crossCheckAnswer, isCrossCheckQuestion } from './crosscheck.js';
 import type { RunEvidence } from './evidence.js';
+import { eventIdIn, explainEvent, taskAnswer, taskIdIn } from './explain.js';
 import {
   drillPrefix, failingItems, failureLines, gateLine, isPatch, latestGates, missingEventLog, quantity, reusedIds,
 } from './facts.js';
@@ -190,6 +191,10 @@ export function answerQuestion(evidence: RunEvidence, question: string): Answer 
   const correction = checkPremise(evidence, question);
   if (correction) return correction;
   if (isRepeatQuestion(question)) return repeatAnswer(evidence);
+  const id = eventIdIn(question);
+  if (id) return explainEvent(evidence, id);
+  const task = taskIdIn(evidence, question);
+  if (task) return taskAnswer(evidence, task);
   if (isStoryQuestion(question)) return storyAnswer(evidence);
   const topic = classifyQuestion(question);
   return topic ? answerTopic(evidence, topic) : refusal(evidence);
