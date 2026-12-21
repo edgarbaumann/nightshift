@@ -49,11 +49,23 @@ function checkAmounts(summary: ReportSummary, report: ReportProblem) {
   }
 }
 
+function checkWaiting(waiting: unknown, report: ReportProblem) {
+  if (waiting == null) return;
+  if (!isRecord(waiting)) return report('waiting must be an object or null.');
+  const from = timestamp('waiting.from', waiting.from, report);
+  const to = timestamp('waiting.to', waiting.to, report);
+  if (from && to && from > to) report('waiting.from is after waiting.to.');
+  for (const field of ['heartbeats', 'idle_observations', 'longest_silence_ms']) {
+    if (!isCount(waiting[field])) report(`waiting.${field} must be a nonnegative safe integer.`);
+  }
+}
+
 function checkSummary(summary: ReportSummary, report: ReportProblem) {
   if (!nonempty(summary.shift_id)) report('shift_id must be a nonempty string.');
   if (summary.kind !== 'night' && summary.kind !== 'drill') report('kind must be night or drill.');
   checkTimes(summary, report);
   checkAmounts(summary, report);
+  checkWaiting(summary.waiting, report);
   if (Array.isArray(summary.gaps)) {
     summary.gaps.forEach((gap, i) => {
       for (const key of ['from', 'to'] as const) {
