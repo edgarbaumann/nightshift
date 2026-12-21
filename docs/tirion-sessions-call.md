@@ -7,7 +7,7 @@ Every Tirion session for Morning Call (issue #4, `src/call/`) is listed here, fo
 | Claude Code (planning and review) | Tirion (product code) |
 | --- | --- |
 | Research, plan ([bauplan-morning-call.md](bauplan-morning-call.md)), interfaces | `src/call/**`, `scripts/morning-call.ts` |
-| Acceptance tests written before the code: `test/call-answer.test.ts`, `test/call-agent.test.ts`, `test/call-voice.test.ts`, `test/call-crosscheck.test.ts`, fixtures in `test/call-fixtures.ts` | Implementation until those tests pass, plus any extra tests in new `test/call-*.test.ts` files |
+| Acceptance tests written before the code: `test/call-answer.test.ts`, `test/call-agent.test.ts`, `test/call-voice.test.ts`, `test/call-crosscheck.test.ts`, `test/call-real-export.test.ts` (a real export from a local rehearsal on macOS in `test/fixtures/call-e2e-drill-macos/`), fixtures in `test/call-fixtures.ts` | Implementation until those tests pass, plus any extra tests in new `test/call-*.test.ts` files |
 | Tirion prompts in [tirion-prompts/](tirion-prompts/) (`2026-12-21-call-*.md`) | Fixes for review findings |
 | Review, typecheck, full test suite, coverage, secret check, this log | |
 
