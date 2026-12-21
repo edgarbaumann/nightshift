@@ -70,7 +70,7 @@ export function quietAnswer(evidence: RunEvidence): Answer {
   }
   const long = stretches.filter(({ ms }) => ms >= 30 * MS_PER_MINUTE);
   if (!long.length) {
-    const longest = stretches.reduce((best, next) => next.ms > best.ms ? next : best);
+    const longest = stretches.reduce((best, next) => next.ms > best.ms ? next : best, stretches[0]);
     const text = `${prefix}No quiet stretch of 30 minutes or more. The longest gap between two records is ${describe(longest)}.`;
     return { topic: null, known: true, text, sources: [longest.from.id, longest.to.id] };
   }
