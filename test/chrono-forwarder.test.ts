@@ -36,7 +36,6 @@ assert.equal(JSON.parse(fs.readFileSync(${JSON.stringify(join(dir, 'budget.json'
 fs.writeFileSync(${JSON.stringify(keyRead)}, '', { flag: 'wx' });
 console.log('synthetic-only');
 `, { mode: 0o700 });
-  vi.stubEnv('PATH', dir);
   vi.stubEnv('NIGHTSHIFT_AZURE_SUBSCRIPTION', 'Dummy Subscription');
   vi.stubEnv('NIGHTSHIFT_AZURE_RESOURCE_GROUP', 'dummy-group');
   vi.stubEnv('NIGHTSHIFT_AZURE_RESOURCE_NAME', 'dummy-chrono');
@@ -47,7 +46,7 @@ console.log('synthetic-only');
     expect(adapter.snapshot().reservedCents).toBe(6);
     return Response.json({ choices: [{ message: { content: 'ok' } }], usage: { prompt_tokens: 3, completion_tokens: 2 } });
   });
-  const forwarder = await startLiveChronoAzure(adapter);
+  const forwarder = await startLiveChronoAzure(adapter, join(dir, 'az'));
   try {
     const send = (model: string) => loopbackFetch(`${forwarder.url}/openai/v1/chat/completions`, {
       method: 'POST', headers: { authorization: `Bearer ${forwarder.token}` },

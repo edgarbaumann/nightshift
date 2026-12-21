@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { createServer } from 'node:http';
 import { chronoAzureMaxRequests, chronoModel, chronoTokenLimits, LocalAzureAdapter, maxReservationUsd } from './azure-local.js';
+import { hostTool } from './host-tools.js';
 
 // This transport deliberately accepts only a local replacement, never live Azure.
 export async function startChronoForwarder(adapter: LocalAzureAdapter, upstreamUrl: string, azureKey: string) {
@@ -22,12 +23,19 @@ function requiredAzureSetting(name: string): string {
   return value;
 }
 
-export function startLiveChronoAzure(adapter: LocalAzureAdapter) {
+export function readChronoAzureSettings() {
   const subscription = requiredAzureSetting('NIGHTSHIFT_AZURE_SUBSCRIPTION');
   const resourceGroup = requiredAzureSetting('NIGHTSHIFT_AZURE_RESOURCE_GROUP');
   const resource = requiredAzureSetting('NIGHTSHIFT_AZURE_RESOURCE_NAME');
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(resource)) throw Error('Invalid Chrono Azure resource name');
+  return { subscription, resourceGroup, resource };
+}
+
+export function startLiveChronoAzure(adapter: LocalAzureAdapter, azureCli?: string) {
+  const { subscription, resourceGroup, resource } = readChronoAzureSettings();
+  const executable = azureCli ?? hostTool('az');
   return startChronoAzureTransport(adapter, resource, () => new Promise<string>((resolve, reject) => {
-    execFile('az', ['cognitiveservices', 'account', 'keys', 'list', `--subscription=${subscription}`,
+    execFile(executable, ['cognitiveservices', 'account', 'keys', 'list', `--subscription=${subscription}`,
       `--resource-group=${resourceGroup}`, `--name=${resource}`, '--query', 'key1', '--output', 'tsv'],
     { encoding: 'utf8', timeout: 15_000, maxBuffer: 16_384 }, (error, stdout) => {
       if (error) reject(Error('Chrono Azure CLI key lookup failed'));

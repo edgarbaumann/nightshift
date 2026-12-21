@@ -143,11 +143,20 @@ describe('checkRunDirectory', () => {
     expect(checkRunDirectory(dir).problems).toEqual([expect.stringContaining(`line 1: ${field}`)]);
   });
 
-  it('rejects a name outside steps and a restart without previous run', () => {
-    inputs(summary, [{ ...restart, step: null, previous_omega_run_id: null }]);
+  it('rejects a name outside steps', () => {
+    inputs(summary, [{ ...restart, step: null }]);
+    expect(checkRunDirectory(dir).problems).toEqual(['events.jsonl line 1: step_name does not match step.']);
+  });
+
+  it.each([null, undefined])('accepts an unknown previous run: %j', previous_omega_run_id => {
+    inputs(summary, [{ ...restart, previous_omega_run_id }]);
+    expect(checkRunDirectory(dir)).toEqual(clean);
+  });
+
+  it.each(['', ' ', 42])('rejects an invalid previous run: %j', previous_omega_run_id => {
+    inputs(summary, [{ ...restart, previous_omega_run_id }]);
     expect(checkRunDirectory(dir).problems).toEqual([
-      'events.jsonl line 1: step_name does not match step.',
-      'events.jsonl line 1: process_change requires previous_omega_run_id.',
+      'events.jsonl line 1: previous_omega_run_id must be a nonempty string or null.',
     ]);
   });
 

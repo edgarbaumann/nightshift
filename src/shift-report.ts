@@ -13,15 +13,17 @@ export function morningReport(id: string): string {
   const closed = last.kind === 'closed';
   const iso = (ms: number) => new Date(ms).toISOString();
   const azureProbe = shift.plan?.mode === 'chrono-azure-probe';
+  const scoring = shift.plan?.mode === 'chrono-azure' && shift.plan.lateFrom !== undefined;
+  const azureDetails = azureProbe || scoring;
   const dir = caseDir(id);
   const budgetPath = join(dir, 'azure-budget.json');
-  const budget = azureProbe && existsSync(budgetPath) ? new LocalAzureAdapter(budgetPath).snapshot() : undefined;
+  const budget = azureDetails && existsSync(budgetPath) ? new LocalAzureAdapter(budgetPath).snapshot() : undefined;
   const usd = (cents: number) => `${(cents / 100).toFixed(2)} USD`;
   const rows = shiftTasks(shift.plan).map((task, index) => {
     const label = shift.plan ? `${task} · \`${shift.plan.tasks[index].file}\`` : task;
     const completed = events.findIndex(e => e.kind === 'task-completed' && e.task === task);
     const started = events.findIndex(e => e.kind === 'task-started' && e.task === task);
-    if (azureProbe) {
+    if (azureDetails) {
       const item = itemDir(dir, task);
       const revision = started >= 0 ? outcome(item, 'fix') : undefined;
       const commit = revision && /^[a-f0-9]{40}$/.test(revision) ? revision : undefined;
@@ -46,12 +48,13 @@ export function morningReport(id: string): string {
     `- Letztes gespeichertes Ereignis (E${events.length}): ${iso(last.at)}`,
     `- Geplante Dauer: ${deadline - first.at} ms; beobachtete Zeitspanne: ${last.at - first.at} ms`,
     `- Wiederaufnahmen: ${events.filter(e => e.kind === 'resumed').length}; Herzschläge: ${events.filter(e => e.kind === 'heartbeat').length}`, '',
-    ...(azureProbe ? [
+    ...(scoring ? [`- Freigabe der letzten ${shift.plan!.tasks.length - shift.plan!.lateFrom!} Befunde: ${iso(first.at + 6 * 60 * 60 * 1_000)}`] : []),
+    ...(azureDetails ? [
       budget ? `- Gemeinsamer Azure-Verbrauch laut Adapter: ${usd(budget.spentCents)} verrechnet, ${usd(budget.reservedCents)} offen reserviert, Limit ${usd(budget.limitCents)}; ${budget.requests} abgerechnete Anfragen.` :
         '- Gemeinsamer Azure-Verbrauch: kein gespeicherter Budgetbeleg.', '',
       '| Aufgabe | Ergebnis | Commit | Docker-Build und Tests | Beleg |', '| --- | --- | --- | --- | --- |',
     ] : ['| Aufgabe | Ergebnis | Beleg |', '| --- | --- | --- |']), ...rows, '',
     '## Gespeicherte Ereignisse', '',
-    ...events.map((e, index) => `- E${index + 1} · ${iso(e.at)} · ${e.kind}${e.task ? ` · ${e.task}` : ''}`), '',
+    ...events.map((e, index) => `- E${index + 1} · ${iso(e.at)} · ${e.kind}${e.task ? ` · ${e.task}` : ''}${e.budget ? ` · ${usd(e.budget.spentCents)} verrechnet / ${usd(e.budget.reservedCents)} reserviert / ${e.budget.requests} Anfragen` : ''}`), '',
   ].join('\n');
 }

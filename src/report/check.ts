@@ -100,8 +100,8 @@ function checkEvent(event: EventData, shift: string | undefined, report: ReportP
   checkStep(event, report);
   if (event.attempt !== 'a1' && event.attempt !== 'a2') report('attempt must be a1 or a2.');
   if (event.revision != null && !isRevision(event.revision)) report('revision must be a 40-character hex SHA.');
-  if (event.process_change === true && !nonempty(event.previous_omega_run_id)) {
-    report('process_change requires previous_omega_run_id.');
+  if (event.process_change === true && event.previous_omega_run_id != null && !nonempty(event.previous_omega_run_id)) {
+    report('previous_omega_run_id must be a nonempty string or null.');
   }
 }
 

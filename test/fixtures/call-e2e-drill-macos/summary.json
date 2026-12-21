@@ -1,0 +1,24 @@
+{
+  "shift_id": "e2e-drill",
+  "kind": "drill",
+  "started_at": "2026-12-21T01:58:44.158Z",
+  "ended_at": "2026-12-21T01:58:53.772Z",
+  "duration_ms": 9614,
+  "interventions": null,
+  "gaps": null,
+  "first_tirion_action": null,
+  "last_tirion_action": null,
+  "attempts": 3,
+  "checks": 0,
+  "restarts": 0,
+  "proposed": 3,
+  "verified": 0,
+  "merged": 0,
+  "confirmed_fixed": 0,
+  "failures": null,
+  "cost_usd": null,
+  "next_action": {
+    "text": "Local rehearsal: replacement responses and exact diffs only; no Azure use or Docker results in this shift.",
+    "event_id": "E24"
+  }
+}

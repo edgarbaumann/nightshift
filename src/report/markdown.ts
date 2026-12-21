@@ -44,7 +44,7 @@ function timelineBody({ events, unreadable }: PreparedReport): string {
   let body: string;
   if (events === null) body = UNKNOWN;
   else if (events.length === 0) body = NO_EVENTS;
-  else body = events.map(renderEvent).join('\n\n');
+  else body = events.map((event, index) => renderEvent(event, index)).join('\n\n');
   return unreadable ? `${unreadable}\n\n${body}` : body;
 }
 

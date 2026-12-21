@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { cleanEnv, runChronoProcess } from './m2-process.js';
 import { LocalAzureAdapter, startAzureReplacement } from './azure-local.js';
 import { startChronoForwarder } from './chrono-forwarder.js';
+import { hostTool } from './host-tools.js';
 import { save } from './state.js';
 import type { Worker } from './workflow.js';
 
@@ -14,8 +15,8 @@ export const singleChronoFinding: ChronoFinding = {
   id: chronoIssue, base: chronoBase, file: 'src/locales/ko/constants.ts', line: 34, column: 36, parser: 'parseInt',
 };
 const file = singleChronoFinding.file;
-const image = 'node@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e';
-const volume = 'nightshift-chrono-deps-cnrirp';
+export const chronoDockerImage = 'node@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e';
+export const chronoDockerVolume = 'nightshift-chrono-deps-cnrirp';
 
 export function approveChrono(original: string, candidate: string, status: string) {
   const call = 'return parseInt(text);';
@@ -118,10 +119,10 @@ export class ChronoWorker implements Worker {
     this.approve(this.git(this.repo, 'show', `${base}:${file}`), this.git(this.repo, 'show', `${revision}:${file}`), ` M ${file}\n`);
     if (this.diffOnlyRehearsal) return `passed:${revision}`;
     const shell = 'set -o pipefail; tar --exclude=./.git -C /source -cf - . | tar -xf -; cmp /source/package-lock.json /deps/package-lock.json; cp -R /deps/node_modules /work/; npm run build; npm test -- --runInBand';
-    execFileSync('docker', ['run', '--rm', '--pull=never', '--network=none', '--user=1000:1000', '--cap-drop=ALL',
+    execFileSync(hostTool('docker'), ['run', '--rm', '--pull=never', '--network=none', '--user=1000:1000', '--cap-drop=ALL',
       '--security-opt=no-new-privileges', '--read-only', '--tmpfs', '/work:rw,exec,size=1024m,uid=1000,gid=1000,mode=0700',
       '--tmpfs', '/tmp:rw,noexec,size=512m', '--mount', `type=bind,src=${this.repo},dst=/source,readonly`,
-      '--mount', `type=volume,src=${volume},dst=/deps,readonly,volume-nocopy`, '--workdir', '/work', '--entrypoint', '/usr/bin/env', image,
+      '--mount', `type=volume,src=${chronoDockerVolume},dst=/deps,readonly,volume-nocopy`, '--workdir', '/work', '--entrypoint', '/usr/bin/env', chronoDockerImage,
       '-i', 'PATH=/usr/local/bin:/usr/bin:/bin', 'HOME=/tmp', 'TZ=UTC', 'CI=1', '/bin/bash', '-ec', shell], { stdio: 'inherit', timeout: 180_000 });
     return `passed:${revision}`;
   }
