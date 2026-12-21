@@ -65,9 +65,8 @@ It kills the workflow child during a fixture task, starts a new child with the s
 - Tirion is invoked with `--prompt-permission-mode fail-on-ask` and `--shell-sandbox required`. The process uses a private home and a loopback-only, budgeted model transport; the Azure key is retrieved by Azure CLI only when needed.
 - The candidate source and dependency volume are mounted read-only for Docker tests. The container runs with `--network=none`, a read-only root filesystem, dropped capabilities, and temporary writable filesystems.
 - `ChronoWorker` accepts only the expected change to the reported parser call in the reported file. No push or PR operation to the Chrono target exists in this path; the candidate commit stays in the local clone.
-- The code reserves at most **$0.06 per model request**. A finding allows up to eight Tirion requests plus three Omega-role requests: **$0.66 worst case per finding**. The scoring path initializes one shared **$35.00 shift ceiling** and includes a separate reporter reservation.
-
-**Cost-documentation discrepancy:** `docs/chrono-scoring.md` currently says five requests per finding at $0.06 and a $2.00 scoring ceiling. The scoring code instead sets `chronoAzureMaxRequests = 8`, `chronoAgentRequests = 3`, and `chronoScoringLimitUsd = 35`; the $2.00 value is the adapter's default for a ledger without the scoring initializer. Confirm this mismatch before any paid scoring run.
+- The code reserves at most **$0.06 per model request**. A finding allows up to eight Tirion requests plus three Omega-role requests: **$0.66 worst case per finding**. The scoring path initializes one shared **$35.00 shift ceiling** and includes a separate reporter reservation. The three-finding probe keeps the adapter's default **$2.00** ceiling.
+- In the probe and the scoring shift so far, a finding cost about **$0.07** in total (Tirion plus the three Omega roles).
 
 ## Local quick start
 
@@ -85,7 +84,19 @@ Private checkpoints and process records stay under the ignored `.nightshift/` di
 
 ## Reproduce the scoring night
 
-The commands below follow [the Chrono scoring runbook](docs/chrono-scoring.md) and [the supervisor guide](docs/night-run.md). They require a fresh Linux VM, Docker access, Node 22, Azure CLI, tmux, and Tirion **0.5.0.983**. Use Ubuntu **24.04** with the Linux Bubblewrap/AppArmor prerequisites checked as described in [the build plan](docs/bauplan.md). Use Git **2.49 or newer** for the `git clone --revision` operation in `src/chrono.ts`. Set `umask 022` before creating run files, and use a `HOME` that is not writable by other users; verify the installed Tirion permission check on the actual VM before the paid run. The actual VM image, account role assignment, and permission-check transcript are **TBD**.
+The commands below follow [the Chrono scoring runbook](docs/chrono-scoring.md) and [the supervisor guide](docs/night-run.md). They require a fresh Linux VM, Docker access, Node 22, Azure CLI, tmux, and Tirion **0.5.0.983**. Use Ubuntu **24.04** with the Linux Bubblewrap/AppArmor prerequisites checked as described in [the build plan](docs/bauplan.md). Use Git **2.49 or newer** for the `git clone --revision` operation in `src/chrono.ts`. Set `umask 022` before creating run files, and use a `HOME` that is not writable by other users; verify the installed Tirion permission check on the actual VM before the paid run.
+
+The qualifying night ran on this host:
+
+| Item | Setting |
+| --- | --- |
+| VM | Azure `Standard_D2s_v4` (2 vCPU, 8 GB), Sweden Central, image `Ubuntu2404`, 64 GB disk |
+| Access | SSH key only; the network security group allows port 22 from one operator IP |
+| Model access | System-assigned managed identity with the `Cognitive Services Contributor` role scoped to the single Azure OpenAI resource (needed for `keys list`); `az login --identity` on the VM |
+| Git | 2.56 from the `git-core` PPA; Ubuntu's 2.43 rejects `git clone --revision` |
+| Permissions | `chmod -R go-w ~` and `umask 022` in the start script: with a group-writable `~/.local` Tirion refuses every file edit (`could not acquire the file mutation lease`) |
+| Sandbox | `kernel.apparmor_restrict_unprivileged_userns=0` on this dedicated VM so Tirion's Linux shell sandbox can create user namespaces |
+| Power | sleep, suspend and hibernate targets masked |
 
 Prepare the pinned Chrono source and the dependency volume:
 
@@ -105,6 +116,8 @@ docker run --rm --pull=never \
   --mount type=volume,src=nightshift-chrono-deps-cnrirp,dst=/deps \
   --workdir /deps "$image" /bin/sh -ec 'cp /input/package*.json . && npm ci --ignore-scripts --no-audit --no-fund'
 ```
+
+The qualifying queue holds **48** open `typescript:S7773` findings from **44** files on base `59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87`. It was built from the SonarQube Cloud issues API for `edgarbaumann_nightshift-chrono`, keeping `parseInt`/`parseFloat` findings only (the `isNaN` cases are deferred because `isNaN("abc")` and `Number.isNaN("abc")` differ) and passing every entry through `checkChronoCall` so only calls to the global parser with a global `Number` remain.
 
 Create `.nightshift/chrono-scoring-queue.json` from current SonarQube findings before preflight. Keep it out of version control. The queue is a human-reviewed manifest, not a live Sonar query; all findings must be open or confirmed, from one analyzed base SHA, and have distinct targets. Put the two late findings last. Replace every `TBD` below with reviewed values; at least three findings are required.
 
@@ -156,17 +169,18 @@ node --import tsx scripts/morning-report.ts runs/chrono-scoring
 node --import tsx scripts/morning-report-md.ts runs/chrono-scoring > runs/chrono-scoring/morning-report.md
 ```
 
-`.nightshift/` contains private state and must not be published. `runs/<shift-id>/` is the sanitized evidence location; the actual qualifying run and its export are **TBD**.
+`.nightshift/` contains private state and must not be published. `runs/<shift-id>/` is the sanitized evidence location; the export of the qualifying run is **TBD** until the shift closes.
 
 ## Night result
 
-No qualifying unattended run is recorded here yet. Every field below remains **TBD** until a finalized export has been reviewed; examples and drills do not count as night evidence.
+The qualifying shift `chrono-scoring` opened on the VM at **2026-12-21 15:16:30 UTC** with a saved deadline of **22:46:30 UTC** (450 minutes). Fields marked **TBD** are filled from the reviewed export after the shift closes; examples and drills do not count as night evidence.
 
 | Field | Result |
 | --- | --- |
-| Start | TBD |
-| End | TBD |
-| Duration | TBD |
+| Start | 2026-12-21T15:16:30Z |
+| End | TBD (deadline 2026-12-21T22:46:30Z) |
+| Duration | TBD (planned 450 minutes) |
+| Queue | 48 findings, two of them reserved for hour six |
 | Findings repaired / rejected / failed | TBD |
 | Restarts | TBD |
 | Cost | TBD |
@@ -190,8 +204,8 @@ The local server listens on `127.0.0.1`; speech recognition and speech output ar
 | --- | --- |
 | Tirion-led build | Session history and prompts: [docs/tirion-sessions.md](docs/tirion-sessions.md), [docs/tirion-prompts/](docs/tirion-prompts/) |
 | Omega agents | `@future-agi/omega-*` 1.5.0 in `package.json`; roles in `src/omega-agents.ts` |
-| SonarQube Cloud gate | Team project workflow: [`.github/workflows/sonar.yml`](.github/workflows/sonar.yml); live green status for the final submission: TBD |
-| Six-hour unattended run | Submission requires at least six hours; actual timestamps and reviewed export: TBD (`runs/<shift-id>/`) |
+| SonarQube Cloud gate | [Project overview](https://sonarcloud.io/project/overview?id=edgarbaumann_nightshift), analysed on every push to main by [`.github/workflows/sonar.yml`](.github/workflows/sonar.yml); gate status OK on main on 2026-12-21 (re-check on the submission commit) |
+| Six-hour unattended run | `chrono-scoring`, opened 2026-12-21T15:16:30Z with a 450-minute deadline; reviewed export: TBD (`runs/chrono-scoring/`) |
 | Stop and restart | `scripts/night.sh`, durable shift state in `src/shift.ts`, and `npm run plug-test` fixture drill |
 | Run log | Exporter `src/shift-export.ts`; format and review notes in [runs/README.md](runs/README.md); real night log: TBD |
 | Demo video (maximum three minutes) | TBD — no reviewed video link is recorded in this repository |
@@ -200,7 +214,15 @@ The local server listens on `127.0.0.1`; speech recognition and speech output ar
 
 - The Chrono path creates only a local candidate commit. It does not push, open a PR, or merge into the target repository; `publish` and its target `gate` remain blocked offline.
 - A finding can be skipped or end as `task-failed` after an interrupted repair, failed test, or reviewer rejection. Such a result is not a confirmed fix.
-- A real six-hour run, its start and end, its cost, its restart evidence, a matching green SonarQube status for the submission, and the video are all **TBD**. Aborted or superseded pre-run attempts are also **TBD** because no reviewed attempt ledger is included; keep them separate from the qualifying run and do not count them.
+- The result, cost and restart evidence of the qualifying run and the video are **TBD** until the shift closes.
+- Several attempts on 2026-12-21 preceded the qualifying run and are not counted. Their private state is kept on the VM under `.nightshift/aborted-*` and `.nightshift/superseded-*`:
+
+| Attempt | What happened |
+| --- | --- |
+| First scoring start (13:54 UTC) | First repair failed at `prepare`: Ubuntu's Git 2.43 has no `clone --revision`. Stopped after one task. |
+| Probe runs | Tirion refused to run (`chmod go-w` hint), then hit the five-request limit, then could not write files because `~/.local` was group-writable. Fixed by the permission and limit changes above. |
+| Second scoring start (14:36 UTC) | Tirion ran `git status`; under `fail-on-ask` the permission prompt ended the repair. Stopped after one task; the repair prompt now forbids the shell. |
+| Third scoring start (14:40 UTC) | Ran three findings successfully, then was stopped at 15:05 UTC on purpose and superseded to deploy the triage, reviewer and reporter Omega agents. |
 
 ## Tools and team
 
