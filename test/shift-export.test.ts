@@ -134,6 +134,98 @@ test('export refuses an open shift without publishing either file', async () => 
   } finally { rmSync(caseDir(id), { recursive: true, force: true }); }
 });
 
+const base = Date.UTC(2026, 11, 20);
+const minute = 60_000;
+type Entry = [kind: string, minutes: number, task?: string];
+
+// Exports a hand-written journal; entries are [kind, minutes after opening, task].
+function exportJournal(prefix: string, entries: Entry[]) {
+  const id = `${prefix}-${randomUUID()}`;
+  const input = caseDir(id);
+  const target = join('runs', id);
+  mkdirSync(input, { recursive: true });
+  const events = entries.map(([kind, at, task]) => ({ kind, at: base + at * minute, ...(task ? { task } : {}) }));
+  save(join(input, 'shift.json'), { id, deadline: events.at(-1)!.at, events });
+  exportShift(id);
+  const read = (name: string) => readFileSync(join(target, name), 'utf8');
+  return {
+    id, target, summary: JSON.parse(read('summary.json')),
+    jsonl: read('events.jsonl'),
+    rows: read('events.jsonl').trimEnd().split('\n').map(line => JSON.parse(line)),
+    cleanup: () => { rmSync(input, { recursive: true, force: true }); rmSync(target, { recursive: true, force: true }); },
+  };
+}
+
+const at = (minutes: number) => new Date(base + minutes * minute).toISOString();
+const waitingShift: Entry[] = [
+  ['opened', 0], ['task-started', 1, 'fixture-1'], ['task-completed', 3, 'fixture-1'],
+  ['heartbeat', 8], ['heartbeat', 13], ['idle-observation', 18], ['heartbeat', 23], ['heartbeat', 28], ['idle-observation', 33],
+  ['task-started', 35, 'fixture-2'], ['task-completed', 37, 'fixture-2'], ['closed', 38],
+];
+
+test('export summarizes the waiting period between tasks without gaps', () => {
+  const run = exportJournal('export-waiting', waitingShift);
+  try {
+    expect(run.summary.waiting).toEqual({
+      from: at(8), to: at(33), heartbeats: 4, idle_observations: 2, longest_silence_ms: 5 * minute,
+    });
+    expect(run.summary.gaps).toEqual([]);
+    expect(checkRunDirectory(run.target)).toEqual({ ok: true, problems: [] });
+    const report = readFileSync(writeMorningReport(run.target).path, 'utf8');
+    expect(report).toContain('00:08–00:33 UTC');
+    expect(report).toContain('4 heartbeats, 2 idle observations');
+    expect(report).toContain('longest silence 5 min');
+  } finally { run.cleanup(); }
+});
+
+test('heartbeats and idle observations never become rows of events.jsonl', () => {
+  const quiet = exportJournal('export-rows-quiet', waitingShift.filter(([kind]) => kind !== 'heartbeat' && kind !== 'idle-observation'));
+  const waiting = exportJournal('export-rows-waiting', waitingShift);
+  try {
+    expect(waiting.rows).toHaveLength(2);
+    expect(waiting.rows.every(row => row.stage === 'task' && row.step_name === null)).toBe(true);
+    expect(waiting.jsonl.split(waiting.id).join('ID')).toBe(quiet.jsonl.split(quiet.id).join('ID'));
+  } finally { quiet.cleanup(); waiting.cleanup(); }
+});
+
+test('export reports a hole outside a task as a gap pointing at the next event', () => {
+  const run = exportJournal('export-hole', [
+    ['opened', 0], ['task-started', 1, 'fixture-1'], ['task-completed', 3, 'fixture-1'],
+    ['heartbeat', 8], ['heartbeat', 13], ['heartbeat', 43], ['heartbeat', 48],
+    ['task-started', 50, 'fixture-2'], ['task-completed', 52, 'fixture-2'], ['closed', 53],
+  ]);
+  try {
+    expect(run.summary.gaps).toEqual([{ from: at(13), to: at(43), event_id: 'E2' }]);
+    expect(run.rows[1]).toMatchObject({ event_id: 'E2', task_id: 'fixture-2', timestamp: at(50) });
+    expect(run.summary.waiting).toMatchObject({ from: at(8), to: at(48), heartbeats: 4, longest_silence_ms: 30 * minute });
+    expect(checkRunDirectory(run.target)).toEqual({ ok: true, problems: [] });
+  } finally { run.cleanup(); }
+});
+
+test('a task running 20 minutes without heartbeats is not a gap', () => {
+  const run = exportJournal('export-long-task', [
+    ['opened', 0], ['heartbeat', 5], ['task-started', 7, 'fixture-1'], ['task-completed', 27, 'fixture-1'],
+    ['heartbeat', 32], ['closed', 33],
+  ]);
+  try {
+    expect(run.summary.gaps).toEqual([]);
+    expect(run.summary.waiting).toMatchObject({ from: at(5), to: at(32), heartbeats: 2, longest_silence_ms: 20 * minute });
+    expect(checkRunDirectory(run.target)).toEqual({ ok: true, problems: [] });
+  } finally { run.cleanup(); }
+});
+
+test('a shift without heartbeats has no waiting summary; a failed task ends the running interval', () => {
+  const run = exportJournal('export-no-waiting', [
+    ['opened', 0], ['task-started', 1, 'fixture-1'], ['task-failed', 21, 'fixture-1'], ['closed', 60],
+  ]);
+  try {
+    expect(run.summary.waiting).toBeNull();
+    expect(run.summary.gaps).toEqual([{ from: at(21), to: at(60) }]);
+    expect(checkRunDirectory(run.target)).toEqual({ ok: true, problems: [] });
+    expect(readFileSync(writeMorningReport(run.target).path, 'utf8')).toContain('unknown');
+  } finally { run.cleanup(); }
+});
+
 const failedTask = chronoShiftFindings[0].id;
 const checkpointOmega = 'workflow_run_11111111-2222-3333-4444-555555555555';
 
