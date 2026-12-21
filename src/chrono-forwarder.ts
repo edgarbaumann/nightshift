@@ -22,10 +22,16 @@ function requiredAzureSetting(name: string): string {
   return value;
 }
 
-export function startLiveChronoAzure(adapter: LocalAzureAdapter) {
+export function readChronoAzureSettings() {
   const subscription = requiredAzureSetting('NIGHTSHIFT_AZURE_SUBSCRIPTION');
   const resourceGroup = requiredAzureSetting('NIGHTSHIFT_AZURE_RESOURCE_GROUP');
   const resource = requiredAzureSetting('NIGHTSHIFT_AZURE_RESOURCE_NAME');
+  if (!/^[a-z0-9][a-z0-9-]{0,62}$/.test(resource)) throw Error('Invalid Chrono Azure resource name');
+  return { subscription, resourceGroup, resource };
+}
+
+export function startLiveChronoAzure(adapter: LocalAzureAdapter) {
+  const { subscription, resourceGroup, resource } = readChronoAzureSettings();
   return startChronoAzureTransport(adapter, resource, () => new Promise<string>((resolve, reject) => {
     execFile('az', ['cognitiveservices', 'account', 'keys', 'list', `--subscription=${subscription}`,
       `--resource-group=${resourceGroup}`, `--name=${resource}`, '--query', 'key1', '--output', 'tsv'],

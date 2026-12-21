@@ -9,7 +9,7 @@ import { runChronoAzureTest } from './azure-local.js';
 import type { Drill } from './m2-process.js';
 import { runItem, StubWorker } from './workflow.js';
 import { runShift } from './shift.js';
-import { runChronoShift } from './chrono-shift.js';
+import { preflightChronoShift, runChronoShift } from './chrono-shift.js';
 import { morningReport } from './shift-report.js';
 import { exportShift } from './shift-export.js';
 
@@ -17,6 +17,12 @@ const tasks = ['task-one', 'task-two'];
 
 export async function runCli(args: string[]) {
   const [command, flag, id, drill, ...rest] = args;
+  if (command === 'preflight') {
+    if (flag !== '--id' || !id || drill !== undefined) throw Error('Usage: nightshift preflight --id <shift>');
+    const { plan, pending, worstCents, spentCents, limitCents } = preflightChronoShift(id, process.env.NIGHTSHIFT_TIRION);
+    console.log(JSON.stringify({ queued: plan.tasks.length, reservedForHourSix: plan.tasks.length - plan.lateFrom!, pending, worstCents, spentCents, limitCents }));
+    return;
+  }
   if (command === 'export') {
     if (flag !== '--id' || !id || drill !== undefined) throw Error('Usage: nightshift export --id <shift>');
     console.log(exportShift(id));

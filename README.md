@@ -34,7 +34,7 @@ npm run nightshift -- shift --id chrono-rehearsal --chrono-local
 npm run nightshift -- report --id chrono-rehearsal
 ```
 
-This processes the three allowlisted S7773 findings serially, uses loopback replacement answers and checks each exact one-file diff. It stops after the third result; it does not call Azure, run Docker or publish. The shift shares one USD 2 budget ledger at `.nightshift/chrono-rehearsal/azure-budget.json`; local accounting is simulated. The separate `--chrono-azure` shift mode uses the live adapter with the same per-shift budget and requires the offline Docker build and tests for each candidate. Use a distinct shift ID for each mode.
+This processes the three allowlisted S7773 findings serially, uses loopback replacement answers and checks each exact one-file diff. It stops after the third result; it does not call Azure, run Docker or publish. The shift shares one USD 2 budget ledger at `.nightshift/chrono-rehearsal/azure-budget.json`; local accounting is simulated. The separate `--chrono-azure` scoring mode uses a reviewed queue and the live adapter with the same per-shift budget; it requires the offline Docker build and tests for each candidate. See the [Mac scoring runbook](docs/chrono-scoring.md). Use a distinct shift ID for each mode.
 
 For live Azure modes, export `NIGHTSHIFT_AZURE_SUBSCRIPTION` (subscription name or ID), `NIGHTSHIFT_AZURE_RESOURCE_GROUP`, and `NIGHTSHIFT_AZURE_RESOURCE_NAME` in your local shell. These settings are not needed for the loopback rehearsal. Sign in to Azure CLI separately; do not export an API key. The adapter retrieves it into memory only when needed. Keep real account settings out of version control.
 
