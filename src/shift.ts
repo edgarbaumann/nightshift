@@ -15,6 +15,7 @@ type BudgetReceipt = { limitCents: number; reservedCents: number; spentCents: nu
 export type ShiftEvent = { kind: Kind; at: number; task?: Task; budget?: BudgetReceipt };
 const lateDelay = 360 * minute;
 const taskTime = 25 * minute;
+export const earlySlot = (plan: ShiftPlan, index: number) => Math.floor(index * lateDelay / plan.lateFrom!);
 export type Journal = { id: string; deadline: number; events: ShiftEvent[]; plan?: ShiftPlan };
 export const shiftTasks = (plan?: ShiftPlan): readonly Task[] => plan?.tasks.map(task => task.id) ?? fixtureQueue;
 
@@ -52,10 +53,15 @@ export function readShift(id: string): Journal | undefined {
     if (e.kind === 'task-started') {
       if (active || !e.task || e.task !== queue[cursor] || e.at >= state.deadline) throw Error('Invalid task start');
       if (state.plan?.lateFrom !== undefined && ((cursor >= state.plan.lateFrom && e.at < state.events[0].at + lateDelay) ||
+          (cursor < state.plan.lateFrom && e.at < state.events[0].at + earlySlot(state.plan, cursor)) ||
           state.deadline - e.at < taskTime)) throw Error('Task started outside its scoring window');
       active = e.task;
     } else if (e.kind === 'task-failed') {
       if (!active || active !== e.task) throw Error('Invalid failed task');
+      if (state.plan?.lateFrom !== undefined) {
+        active = undefined;
+        cursor++;
+      }
     } else if (e.kind === 'task-completed') {
       if (!active || active !== e.task) throw Error('Invalid task completion');
       active = undefined;
@@ -110,14 +116,16 @@ export async function runShift(id: string, {
       }
     };
     for (const [index, task] of shiftTasks(state.plan).entries()) {
-      if (state.events.some(e => e.kind === 'task-completed' && e.task === task)) continue;
-      if (state.plan?.lateFrom !== undefined && index >= state.plan.lateFrom) await observeUntil(Math.min(opened + lateDelay, state.deadline));
+      if (state.events.some(e => (e.kind === 'task-completed' || e.kind === 'task-failed') && e.task === task)) continue;
+      if (state.plan?.lateFrom !== undefined) await observeUntil(Math.min(opened + (index >= state.plan.lateFrom ? lateDelay : earlySlot(state.plan, index)), state.deadline));
       if (clock.now() >= state.deadline || (state.plan?.lateFrom !== undefined && state.deadline - clock.now() < taskTime)) break;
       if (!state.events.some(e => e.kind === 'task-started' && e.task === task)) append('task-started', task);
       try { await execute(itemDir(dir, task), task); }
       catch (error) {
-        if (state.plan?.lateFrom !== undefined) append('task-failed', task);
-        throw error;
+        if (state.plan?.lateFrom === undefined) throw error;
+        append('task-failed', task);
+        console.error(`task ${task} failed: ${error instanceof Error ? error.message : String(error)}`);
+        continue;
       }
       append('task-completed', task);
       if (clock.now() >= heartbeatAfter() && clock.now() < state.deadline) append('heartbeat');

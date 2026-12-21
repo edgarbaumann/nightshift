@@ -89,7 +89,7 @@ export class ChronoWorker implements Worker {
       else if (adapter && replacement) forwarder = await startChronoForwarder(adapter, replacement.url, 'local-replacement-key');
       const change = edit ? `Qualify the global ${parser} at column ${this.finding.column} as Number.${parser}.` : 'Replace parseInt(text) with Number.parseInt(text).';
       await runChronoProcess(attempt, this.repo,
-        `Only repair Sonar finding ${id} (typescript:S7773) at ${file}:${line} on ${base}. Verify global name binding. ${change} Do not alter anything else; do not run tests, commit, or contact GitHub.`, this.executable, forwarder?.url, forwarder?.token,
+        `Only repair Sonar finding ${id} (typescript:S7773) at ${file}:${line} on ${base}. Verify global name binding. ${change} Do not alter anything else; do not run tests, commit, or contact GitHub. Use only the file read, search and edit tools; never use the shell, not even for git status.`, this.executable, forwarder?.url, forwarder?.token,
         this.liveTransport ? 'azure' : 'local');
       if (replacement && (replacement.requests() !== 3 || forwarder?.requests() !== 3)) throw Error('Chrono repair did not make exactly three adapter requests');
       if (this.liveTransport && (!forwarder?.requests() || adapter?.snapshot().reservedCents !== 0)) throw Error('Chrono repair has no settled Azure usage');
