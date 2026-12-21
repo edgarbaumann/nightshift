@@ -1,0 +1,64 @@
+# Morning Call
+
+> Status 2026-12-21: specification and acceptance tests are in place; Tirion builds the code in steps P1 to P3 ([log](tirion-sessions-call.md)). Commands below work once the matching step is merged.
+
+Morning Call lets you **ask the night shift what happened** – typed or spoken – and get a short answer that **names its evidence**: an event ID from `runs/<shift_id>/events.jsonl` or a field of `summary.json`. If the evidence does not answer the question, Morning Call says so instead of guessing. It also reads a 30-second voice note of the night, starting with what went wrong.
+
+It is a read-only add-on to the [morning report](morning-report.md). It never touches the shift, the checkpoints or the quality gate, and it runs without keys, accounts or paid calls.
+
+## Use it
+
+```sh
+run=runs/<shift_id>
+node --import tsx scripts/morning-call.ts ask   "$run" "What happened at the restart?"   # P1
+node --import tsx scripts/morning-call.ts agent "$run" "Did the quality gate pass?"      # P2, through Omega
+node --import tsx scripts/morning-call.ts brief "$run"                                  # P3, the voice note as text
+node --import tsx scripts/morning-call.ts serve "$run"                                  # P3, page with voice on 127.0.0.1
+```
+
+Example answer (test data):
+
+```text
+Process restart at step 3 of 7 · test of task-1 (E5): Omega run omega-1 continued as omega-2. 1 completed step was reused, not repeated (E6). Restarts recorded: 1.
+Sources: E5, E6, summary.restarts
+```
+
+Questions it understands: overview, changes, failures, restart, quality gate, cost and next action, in English and a few German words. Anything else goes to a search over the evidence, which answers with "No direct answer. Closest evidence: …".
+
+## Why you can trust an answer
+
+- **The program finds the facts, the model only talks.** Every fact comes from code that reads the sanitized run files (`src/call/answer.ts`). The Omega agent can only pick a tool; its own text never replaces a tool result (tested with a model that claims "Everything passed and was merged!").
+- **Unknown is unknown.** A missing value reads "unknown", never 0. "No failures recorded" and "the evidence does not say whether anything failed" are different answers.
+- **A drill is never a night.** Every answer from a drill starts with "Drill (test run)".
+- **Blocked is not passed.** A quality gate that did not run is reported as "not run, blocked".
+- **Evidence is data.** Text inside the run files cannot change what Morning Call does.
+
+## How it uses Omega
+
+| Omega 1.5.0 feature | Where |
+| --- | --- |
+| `runAgent` with tools, one per topic plus `search_evidence` | `src/call/agent.ts` |
+| Memory ingestion and search without a model (`ingestMemoryDocument`, `InMemoryMemoryStore`) | `src/call/search.ts` |
+| Voice turn with a custom speech provider and a latency budget (`runOmegaVoiceTurn`) | `src/call/voice.ts` |
+| Trace of every run (`InMemoryTraceSink`: `tool.started`, `tool.finished`, …) | returned with each agent answer |
+
+Offline, a scripted model picks the tool from the question, so the jury can run everything from a fresh checkout without keys.
+
+## Security and privacy
+
+- The server listens on `127.0.0.1` only and rejects foreign `Host` headers (DNS rebinding).
+- Strict content security policy, no inline script, every value escaped, `nosniff` and `no-store` on every response.
+- `POST /ask` needs JSON, at most 4096 bytes and a question of at most 500 characters.
+- Speech recognition and speech output run in the browser. Depending on the browser, recognition may use the browser vendor's online service; typing works without it.
+
+## Limits
+
+- Morning Call answers from the exported evidence only. If the exporter leaves a field `null`, the answer says "unknown".
+- The keyword router covers seven topics; other questions get the closest evidence, not an interpretation.
+- No live model is required or used by default.
+
+## Demo (10–15 s in the team video, report part)
+
+1. `serve` on the real night run, press **Play briefing**: the voice note starts with what went wrong.
+2. Press **Speak** and ask "What happened at the restart?": the answer names the event of the restart and the reused step.
+3. Ask "Did the quality gate pass?": the answer shows the SonarQube link of the checked task.
