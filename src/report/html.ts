@@ -1,5 +1,6 @@
 import { UNKNOWN, escapeHtml } from './format.js';
 import {
+  ASK_CALL_HREF, ASK_CALL_LABEL, ASK_DOCS_HREF, ASK_DOCS_LABEL, ASK_INTRO,
   NO_EVENTS, NO_FAILURES, NO_GAPS, NO_RESTARTS, NO_TASKS, SUCCESS_HINT, copyNotices, prepareReport, statements,
 } from './prepare.js';
 import type { PreparedEvent, PreparedReport, ReportOptions, Row, TimelineInput } from './prepare.js';
@@ -10,10 +11,10 @@ export type { ReportOptions, TimelineInput } from './prepare.js';
 const CSS = `
 :root {
   color-scheme: light dark;
-  --bg: #ffffff; --fg: #1a1a1a; --muted: #4d4d4d; --line: #c8c8c8; --accent: #0b57d0; --restart-bg: #eef3fd;
+  --bg: #ffffff; --fg: #1a1a1a; --muted: #4d4d4d; --line: #c8c8c8; --accent: #0b57d0; --restart-bg: #eef3fd; --code-bg: #f3f4f6;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #121212; --fg: #eeeeee; --muted: #b3b3b3; --line: #444444; --accent: #8ab4f8; --restart-bg: #1e2a3d; }
+  :root { --bg: #121212; --fg: #eeeeee; --muted: #b3b3b3; --line: #444444; --accent: #8ab4f8; --restart-bg: #1e2a3d; --code-bg: #1e1e1e; }
 }
 body { background: var(--bg); color: var(--fg); font: 1rem/1.5 system-ui, sans-serif; margin: 0; }
 main { max-width: 40rem; margin: 0 auto; padding: 1rem; overflow-wrap: break-word; }
@@ -32,6 +33,8 @@ li { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
 .quiet { list-style: none; margin-left: -1.25rem; padding: 0.25rem 0.5rem; border: 1px dashed var(--line); color: var(--muted); }
 li:target { outline: 3px solid var(--accent); outline-offset: 2px; }
 code { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+pre { margin: 0.5rem 0; padding: 0.5rem 0.75rem; background: var(--code-bg); border: 1px solid var(--line); border-radius: 0.25rem; overflow-x: auto; white-space: pre; }
+pre code { white-space: pre; overflow-wrap: normal; }
 dl { display: grid; grid-template-columns: 10rem 1fr; gap: 0.25rem 1rem; margin: 0; }
 dt { color: var(--muted); }
 dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
@@ -133,13 +136,25 @@ function renderTimeline(report: PreparedReport, anchors: string[]): string {
   return renderSection('timeline', 'Timeline', `${notice}${list}`);
 }
 
+function renderAsk({ ask }: PreparedReport): string {
+  const links = [`<p><a href="${ASK_DOCS_HREF}">${ASK_DOCS_LABEL}</a></p>`];
+  if (ask.callPage) links.push(`<p><a href="${ASK_CALL_HREF}">${ASK_CALL_LABEL}</a></p>`);
+  const body = [`<p>${ASK_INTRO}</p>`, `<pre><code>${escapeHtml(ask.command)}</code></pre>`, ...links];
+  return renderSection('ask', 'Ask this run', body.join('\n'));
+}
+
 export function renderReportHtml(summary: ReportSummary, timeline?: TimelineInput, options?: ReportOptions): string {
-  return renderWithNotices(summary, timeline, copyNotices(options));
+  return renderWithNotices(summary, timeline, copyNotices(options), options?.callPage === true);
 }
 
 /** The writer collects input warnings in the same list that the page displays. */
-export function renderWithNotices(summary: ReportSummary, timeline: TimelineInput | undefined, notices: string[]): string {
-  const report = prepareReport(summary, timeline, notices);
+export function renderWithNotices(
+  summary: ReportSummary,
+  timeline: TimelineInput | undefined,
+  notices: string[],
+  callPage = false,
+): string {
+  const report = prepareReport(summary, timeline, notices, callPage);
   const anchors = assignAnchors(report.events ?? []);
   const text = statements(summary, report.overview, escapeHtml, (id) => {
     const label = `event ${escapeHtml(id)}`;
@@ -160,6 +175,7 @@ export function renderWithNotices(summary: ReportSummary, timeline: TimelineInpu
     renderSection('tirion-activity', 'Tirion activity', renderDlHtml(text.tirion)),
     renderTimeline(report, anchors),
     renderSection('cost', 'Cost', renderDl(report.cost)),
+    renderAsk(report),
   ];
   return `<!DOCTYPE html>
 <html lang="en">

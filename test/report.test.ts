@@ -278,7 +278,7 @@ describe('renderReportHtml', () => {
   it('shows the next action with its evidence', () => {
     const html = renderReportHtml(makeSummary({ next_action: { text: 'Review PR', event_id: 'e9' } }));
     expect(html).toContain('<p>Review PR (event e9)</p>');
-    expect(html).not.toContain('<a ');
+    expect(html).not.toContain('<a href="#');
   });
 
   it('gives the kind badge and the label column of both Results lists room', () => {
@@ -725,7 +725,7 @@ describe('event links in other sections', () => {
     expect(renderWith([], 0, summary)).toContain('<li>Broke (event f1)</li>');
     const broken = { events: null, unreadable: 0 } as unknown as { events: ReportEvent[]; unreadable: number };
     expect(renderReportHtml(summary, broken)).toContain('<li>Broke (event f1)</li>');
-    expect(renderReportHtml(summary, broken)).not.toContain('<a ');
+    expect(renderReportHtml(summary, broken)).not.toContain('<a href="#');
   });
 
   it('escapes event ids inside link attributes and text', () => {

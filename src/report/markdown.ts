@@ -1,5 +1,6 @@
 import { UNKNOWN } from './format.js';
 import {
+  ASK_CALL_HREF, ASK_CALL_LABEL, ASK_DOCS_HREF, ASK_DOCS_LABEL, ASK_INTRO,
   NO_EVENTS, NO_FAILURES, NO_GAPS, NO_RESTARTS, NO_TASKS, SUCCESS_HINT, copyNotices, prepareReport, statements,
 } from './prepare.js';
 import type { PreparedEvent, PreparedReport, ReportOptions, Row, TimelineInput } from './prepare.js';
@@ -65,13 +66,19 @@ function list(items: string[] | null, empty: string): string {
   return items.map((item) => `- ${item}`).join('\n') || empty;
 }
 
+function askBody({ ask }: PreparedReport): string[] {
+  const links = [`[${ASK_DOCS_LABEL}](${ASK_DOCS_HREF})`];
+  if (ask.callPage) links.push(`[${ASK_CALL_LABEL}](${ASK_CALL_HREF})`);
+  return [ASK_INTRO, code(ask.command), links.join(' · ')];
+}
+
 /** Values are formatted numbers/times or already escaped statements. */
 function rows(values: Row[]): string {
   return values.map(([label, value]) => `- ${label}: ${value}`).join('\n');
 }
 
 export function renderReportMarkdown(summary: ReportSummary, timeline?: TimelineInput, options?: ReportOptions): string {
-  const report = prepareReport(summary, timeline, copyNotices(options));
+  const report = prepareReport(summary, timeline, copyNotices(options), options?.callPage === true);
   // Numbered headings have predictable GitHub fragments even for duplicate or hostile event IDs.
   const text = statements(summary, report.overview, prose, (id) => {
     const label = `event ${prose(id)}`;
@@ -91,6 +98,7 @@ export function renderReportMarkdown(summary: ReportSummary, timeline?: Timeline
     '## Tirion activity', rows(text.tirion),
     '## Timeline', timelineBody(report),
     '## Cost', rows(report.cost),
+    '## Ask this run', ...askBody(report),
   );
   return `${blocks.join('\n\n')}\n`;
 }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import {
-  closeSync, constants, fstatSync, fsyncSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync,
+  closeSync, constants, fstatSync, fsyncSync, lstatSync, openSync, readFileSync, renameSync, rmSync, statSync,
+  writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { renderWithNotices } from './html.js';
@@ -11,6 +12,7 @@ import type { ReportSummary } from './types.js';
 const SUMMARY_FILE = 'summary.json';
 const EVENTS_FILE = 'events.jsonl';
 const REPORT_FILE = 'morning-report.html';
+const CALL_FILE = 'morning-call.html';
 const USAGE = 'Usage: morning-report <run-dir>';
 
 /** Where console-like output goes. */
@@ -73,10 +75,19 @@ function readInputs(runDir: string) {
   return { summary, timeline, notices };
 }
 
+/** True only for a regular file; a symlink, directory or missing path is not a call page. */
+function hasCallPage(runDir: string): boolean {
+  try {
+    return lstatSync(join(runDir, CALL_FILE)).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /** Read the two sanitized inputs without creating or replacing any files. */
 export function readMorningReportMarkdown(runDir: string): string {
   const { summary, timeline, notices } = readInputs(runDir);
-  return renderReportMarkdown(summary, timeline, { notices });
+  return renderReportMarkdown(summary, timeline, { notices, callPage: hasCallPage(runDir) });
 }
 
 /** Writes the page to a temporary file next to the target, then renames it over the target. */
@@ -109,7 +120,7 @@ function writeAtomically(target: string, runDir: string, content: string): void 
 export function writeMorningReport(runDir: string): { path: string; notices: string[] } {
   const { summary, timeline, notices } = readInputs(runDir);
   const path = join(runDir, REPORT_FILE);
-  writeAtomically(path, runDir, renderWithNotices(summary, timeline, notices));
+  writeAtomically(path, runDir, renderWithNotices(summary, timeline, notices, hasCallPage(runDir)));
   return { path, notices };
 }
 
