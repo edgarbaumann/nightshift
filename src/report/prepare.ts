@@ -286,7 +286,7 @@ function quietStretches(times: number[], summary: ReportSummary): Quiet[] {
 function quietRow(stretches: Quiet[] | null): string {
   if (stretches === null) return UNKNOWN;
   if (stretches.length === 0) return 'None over 15 min';
-  const longest = stretches.reduce((best, next) => (next.to - next.from > best.to - best.from ? next : best));
+  const longest = stretches.reduce((best, next) => (next.to - next.from > best.to - best.from ? next : best), stretches[0]!);
   return `${stretches.length} over 15 min · longest ${formatDuration(longest.to - longest.from)} (${quietRange(longest)})`
     + ' · no exported events in between';
 }

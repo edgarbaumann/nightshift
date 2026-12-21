@@ -71,6 +71,14 @@ describe('quiet stretches', () => {
     expect(row(md({ ...open, ended_at: 'bad' }, lead), 'Quiet stretches')).toBe('None over 15 min');
   });
 
+  it('returns no quiet stretches when the computed stretches array is empty', () => {
+    const noSpan = { ...summary, ended_at: at(0) };
+    const singleEvent = log(ev(0));
+    for (const render of [html, md]) {
+      expect(row(render(noSpan, singleEvent), 'Quiet stretches')).toBe('None over 15 min');
+    }
+  });
+
   it('is quiet-free when events are closer than 15 minutes', () => {
     const dense = log(ev(0), ev(14), ev(28), ev(42));
     const closed = { ...summary, ended_at: at(42) };
