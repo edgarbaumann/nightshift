@@ -41,15 +41,14 @@ export function preflightChronoShift(id: string, executable?: string) {
   const pending = plan.tasks.filter(task => !done.has(task.id));
   const budgetPath = join(dir, 'azure-budget.json');
   const budget = existsSync(budgetPath) ? new LocalAzureAdapter(budgetPath).snapshot() : null;
-  if (budget?.reservedCents) throw Error('Open Azure reservations require review; refusing to resume');
   let worstCents = 0;
   for (const task of pending) {
     const item = itemDir(dir, task.id);
     if (outcome(item, 'fix') !== undefined) continue; // Workflow can reuse a durable fix without paying for it again.
-    if (existsSync(join(item, 'repair-process'))) throw Error(`Ambiguous repair for ${task.id}; refusing to replay model requests`);
+    if (existsSync(join(item, 'repair-process'))) continue;
     worstCents += chronoMaxTaskCents;
   }
-  if ((budget?.spentCents ?? 0) + worstCents > chronoLimitCents) throw Error('Remaining queue does not fit the shared Azure budget');
+  if ((budget?.spentCents ?? 0) + (budget?.reservedCents ?? 0) + worstCents > chronoLimitCents) throw Error('Remaining queue does not fit the shared Azure budget');
   for (const [kind, name] of [['image', chronoDockerImage], ['volume', chronoDockerVolume]]) {
     execFileSync(docker, [kind, 'inspect', name], { stdio: 'ignore', timeout: 15_000 });
   }
@@ -64,6 +63,8 @@ export async function runChronoShift(id: string, {
   const plan = mode === 'chrono-azure' ? preflightChronoShift(id, executable).plan : { mode, tasks: chronoShiftFindings };
   if (mode === 'chrono-azure' && !existsSync(budgetPath)) save(budgetPath, { limitCents: chronoLimitCents, reservedCents: 0, spentCents: 0, requests: 0 });
   const budget = mode === 'chrono-azure' ? new LocalAzureAdapter(budgetPath) : undefined;
+  const settled = await budget?.settleAbandoned();
+  if (settled) console.error(`settled ${settled} cents of interrupted Azure reservations as spent`);
   await runShift(id, {
     clock, minutes, plan, budget: budget && (() => budget.snapshot()),
     work: (dir, task) => runItem(dir, task, new ChronoWorker(dir, executable,
