@@ -9,6 +9,7 @@ export { eventIdIn, explainEvent, taskAnswer, taskIdIn } from './explain.js';
 export { buildFaq } from './faq.js';
 export { CALL_PAGE_SCRIPT, CALL_PAGE_STYLE, CALL_QUESTIONS, renderCallPage } from './page.js';
 export { checkPremise, PREMISE_PREFIX } from './premise.js';
+export { isQuietQuestion, quietAnswer, quietStretches, type QuietStretch } from './quiet.js';
 export { isRepeatQuestion, repeatAnswer } from './repeats.js';
 export { isRolesQuestion, rolesAnswer } from './roles.js';
 export { startMorningCallServer, type MorningCallServer } from './server.js';

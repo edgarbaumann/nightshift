@@ -11,6 +11,7 @@ import {
   drillPrefix, failingItems, failureLines, gateLine, isPatch, latestGates, missingEventLog, quantity, reusedIds,
 } from './facts.js';
 import { checkPremise } from './premise.js';
+import { isQuietQuestion, quietAnswer } from './quiet.js';
 import { isRepeatQuestion, repeatAnswer } from './repeats.js';
 import { isRolesQuestion, rolesAnswer } from './roles.js';
 import { isStoryQuestion, storyAnswer } from './story.js';
@@ -237,6 +238,7 @@ export function answerQuestion(evidence: RunEvidence, question: string): Answer 
   if (isStoryQuestion(question)) return storyAnswer(evidence);
   if (isBlindSpotQuestion(question)) return blindSpotAnswer(evidence);
   if (isRolesQuestion(question)) return rolesAnswer(evidence);
+  if (isQuietQuestion(question)) return quietAnswer(evidence);
   const topic = classifyQuestion(question);
   return topic ? answerTopic(evidence, topic) : refusal(evidence);
 }
