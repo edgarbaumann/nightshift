@@ -2,9 +2,9 @@ import {
   formatCount, formatDuration, formatStep, formatTimestamp, formatUsd, isCount, UNKNOWN,
 } from '../report/format.js';
 import { NO_FAILURES, NO_RESTARTS } from '../report/prepare.js';
-import type { EventOutcome, ReportEvent } from '../report/types.js';
+import type { ReportEvent } from '../report/types.js';
 import type { RunEvidence } from './evidence.js';
-import { drillPrefix, evidenceLink, failingItems, isPatch, latestGates } from './facts.js';
+import { drillPrefix, evidenceLink, failingItems, gateResult, isPatch, latestGates, quantity } from './facts.js';
 
 export const TOPICS = ['overview', 'changes', 'failures', 'recovery', 'gate', 'cost', 'next_action'] as const;
 export type Topic = typeof TOPICS[number];
@@ -30,10 +30,6 @@ export function classifyQuestion(question: string): Topic | null {
 }
 
 type Reply = Pick<Answer, 'text' | 'sources'>;
-
-function quantity(count: number, noun: string): string {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
 
 function timelineCounts({ events, notices }: RunEvidence): string {
   if (notices.some((notice) => notice.startsWith('events.jsonl '))) return 'unknown tasks, unknown events';
@@ -116,12 +112,9 @@ function recovery({ events, summary }: RunEvidence): Reply {
   return { text: lines.join(' ') || 'The evidence does not record any restart.', sources };
 }
 
-const gateResults = new Map<EventOutcome, string>([
-  ['finished', 'passed'], ['failed', 'failed'], ['reject', 'failed'], ['blocked', 'not run, blocked'],
-]);
-
 function gateLine(event: ReportEvent): string {
-  const result = gateResults.get(event.outcome) ?? UNKNOWN;
+  const status = gateResult(event.outcome);
+  const result = status === 'blocked' ? 'not run, blocked' : status;
   const link = evidenceLink(event.evidence);
   return `Task ${event.task_id || UNKNOWN}: quality gate ${result} (${event.event_id})${link}.`;
 }

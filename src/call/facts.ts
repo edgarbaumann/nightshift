@@ -20,20 +20,32 @@ export function recordedFailures(summary: RunEvidence['summary']): ReportFailure
   return summary.failures.filter((item) => typeof item?.event_id === 'string' && typeof item.summary === 'string');
 }
 
+function describeFailure(event: ReportEvent, verb: string): string {
+  const step = formatStep(event.step, event.step_name) ?? 'task';
+  return `Task ${event.task_id || UNKNOWN}: ${step} ${verb}`;
+}
+
 /** Prefer the summary's description when it and the log cite the same event. */
-export function failingItems({ summary, events }: RunEvidence): ReportFailure[] {
+export function failingItems({ summary, events }: RunEvidence, describe = describeFailure): ReportFailure[] {
   const items = new Map<string, ReportFailure>();
   for (const item of recordedFailures(summary)) items.set(item.event_id, item);
   for (const event of events) {
     const verb = failureVerbs.get(event.outcome);
     if (!verb || items.has(event.event_id)) continue;
-    const step = formatStep(event.step, event.step_name) ?? 'task';
-    items.set(event.event_id, {
-      event_id: event.event_id,
-      summary: `Task ${event.task_id || UNKNOWN}: ${step} ${verb}`,
-    });
+    items.set(event.event_id, { event_id: event.event_id, summary: describe(event, verb) });
   }
   return [...items.values()];
+}
+
+export function quantity(count: number, noun: string): string {
+  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+}
+
+export function gateResult(outcome: EventOutcome) {
+  if (outcome === 'finished') return 'passed';
+  if (outcome === 'failed' || outcome === 'reject') return 'failed';
+  if (outcome === 'blocked') return 'blocked';
+  return UNKNOWN;
 }
 
 export function latestGates(events: ReportEvent[]): ReportEvent[] {
