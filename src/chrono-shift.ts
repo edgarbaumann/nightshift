@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { accessSync, constants, existsSync } from 'node:fs';
-import { basename, delimiter, isAbsolute, join } from 'node:path';
+import { basename, isAbsolute, join } from 'node:path';
 import { chronoBase, chronoDockerImage, chronoDockerVolume, ChronoWorker, singleChronoFinding, type ChronoFinding } from './chrono.js';
 import { readChronoAzureSettings, startLiveChronoAzure } from './chrono-forwarder.js';
 import { LocalAzureAdapter } from './azure-local.js';
 import { checkChronoQueue, chronoLimitCents, chronoMaxTaskCents, planChronoQueue } from './chrono-queue.js';
+import { hostTool } from './host-tools.js';
 import { caseDir, itemDir, load, outcome } from './state.js';
 import { readShift, runShift, type Clock, type ShiftPlan } from './shift.js';
 import { runItem } from './workflow.js';
@@ -26,11 +27,8 @@ function requireTirion(executable?: string): asserts executable is string {
 export function preflightChronoShift(id: string, executable?: string) {
   requireTirion(executable);
   readChronoAzureSettings(); // Validate configuration only; never retrieve a key here.
-  const azAvailable = (process.env.PATH ?? '').split(delimiter).filter(isAbsolute).some(dir => {
-    try { accessSync(join(dir, 'az'), constants.X_OK); return true; }
-    catch { return false; }
-  });
-  if (!azAvailable) throw Error('Azure CLI is not on PATH');
+  hostTool('az');
+  const docker = hostTool('docker');
   const dir = caseDir(id);
   if (load(join(dir, 'mode.json')) !== undefined) throw Error('Case already belongs to run-one');
   const prior = readShift(id);
@@ -53,7 +51,7 @@ export function preflightChronoShift(id: string, executable?: string) {
   }
   if ((budget?.spentCents ?? 0) + worstCents > chronoLimitCents) throw Error('Remaining queue does not fit the shared Azure budget');
   for (const [kind, name] of [['image', chronoDockerImage], ['volume', chronoDockerVolume]]) {
-    execFileSync('docker', [kind, 'inspect', name], { stdio: 'ignore', timeout: 15_000 });
+    execFileSync(docker, [kind, 'inspect', name], { stdio: 'ignore', timeout: 15_000 });
   }
   return { plan, pending: pending.length, worstCents, spentCents: budget?.spentCents ?? 0, limitCents: chronoLimitCents };
 }

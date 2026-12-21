@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path';
 import { cleanEnv, runChronoProcess } from './m2-process.js';
 import { LocalAzureAdapter, startAzureReplacement } from './azure-local.js';
 import { startChronoForwarder } from './chrono-forwarder.js';
+import { hostTool } from './host-tools.js';
 import { save } from './state.js';
 import type { Worker } from './workflow.js';
 
@@ -118,7 +119,7 @@ export class ChronoWorker implements Worker {
     this.approve(this.git(this.repo, 'show', `${base}:${file}`), this.git(this.repo, 'show', `${revision}:${file}`), ` M ${file}\n`);
     if (this.diffOnlyRehearsal) return `passed:${revision}`;
     const shell = 'set -o pipefail; tar --exclude=./.git -C /source -cf - . | tar -xf -; cmp /source/package-lock.json /deps/package-lock.json; cp -R /deps/node_modules /work/; npm run build; npm test -- --runInBand';
-    execFileSync('docker', ['run', '--rm', '--pull=never', '--network=none', '--user=1000:1000', '--cap-drop=ALL',
+    execFileSync(hostTool('docker'), ['run', '--rm', '--pull=never', '--network=none', '--user=1000:1000', '--cap-drop=ALL',
       '--security-opt=no-new-privileges', '--read-only', '--tmpfs', '/work:rw,exec,size=1024m,uid=1000,gid=1000,mode=0700',
       '--tmpfs', '/tmp:rw,noexec,size=512m', '--mount', `type=bind,src=${this.repo},dst=/source,readonly`,
       '--mount', `type=volume,src=${chronoDockerVolume},dst=/deps,readonly,volume-nocopy`, '--workdir', '/work', '--entrypoint', '/usr/bin/env', chronoDockerImage,
