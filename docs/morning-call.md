@@ -1,6 +1,6 @@
 # Morning Call
 
-> Built by Tirion in steps P1 to P10 ([log](tirion-sessions-call.md)). The roles answer and FAQ are specified in `test/call-roles.test.ts`.
+> Status 2026-12-21: built by Tirion in steps P1 to P10 ([log](tirion-sessions-call.md)). P1 to P4 are merged with PR #18, P5 to P10 are in PR #20.
 
 Morning Call lets you **ask the night shift what happened** – typed or spoken – and get a short answer that **names its evidence**: an event ID from `runs/<shift_id>/events.jsonl` or a field of `summary.json`. If the evidence does not answer the question, Morning Call says so instead of guessing. It also reads a 30-second voice note of the night, starting with what went wrong.
 
