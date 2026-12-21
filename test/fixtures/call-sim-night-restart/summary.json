@@ -1,0 +1,25 @@
+{
+  "shift_id": "e2e2-night-restart",
+  "kind": "night",
+  "started_at": "2026-12-21T11:20:47.527Z",
+  "ended_at": "2026-12-21T18:50:47.527Z",
+  "duration_ms": 27000000,
+  "interventions": null,
+  "gaps": null,
+  "first_tirion_action": null,
+  "last_tirion_action": null,
+  "attempts": 3,
+  "checks": 3,
+  "restarts": 1,
+  "proposed": 3,
+  "verified": 3,
+  "merged": 0,
+  "confirmed_fixed": 0,
+  "failures": null,
+  "cost_usd": {
+    "spent": 0.09,
+    "reserved_open": 0,
+    "budget": 2
+  },
+  "next_action": null
+}
