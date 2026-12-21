@@ -8,7 +8,7 @@ Ein Zusatz zum Morgenbericht: Man kann der Nachtschicht morgens **Fragen stellen
 
 Beispiele: „What changed last night?“ · „Did anything fail?“ · „What happened at the restart?“ · „Did the quality gate pass?“ · „What does a human need to decide?“ · „How much did it cost?“
 
-**Warum:** Bonuspreis „Best Morning Report“ (klar, nützlich, ehrlich über Fehler, „a short voice note read out by your agents“ wird als Format genannt). In 109 Konkurrenz-READMEs (Stand 21.12.) gibt es Vorlesen in einer Richtung (4 Teams), aber **keine Spracheingabe und keine Fragen an den Bericht**.
+**Warum:** Bonuspreis „Best Morning Report“ (klar, nützlich, ehrlich über Fehler, „a short voice note read out by your agents“ wird als Format genannt). Stand 21.12., 109 Konkurrenz-Repos geprüft: Vorlesen in einer Richtung haben fünf Teams. Getippte Fragen hat genau eines (debt-crew, eigener Chat, standardmäßig aus, braucht AWS Bedrock). **Spracheingabe hat keines.** Unsere Abgrenzung: Fragen per Sprache, direkt beim Bericht, offline ohne Schlüssel, jede Antwort mit Event-ID.
 
 **Abgrenzung zu 19.1 des Gemeinsamen Bauplans:** Kein frei antwortender Sprachagent. Das Programm ermittelt jede Aussage aus den bereinigten Belegen, das Modell darf nur formulieren (D-012). Ohne Modell gibt es eine feste Textantwort. Morning Call liegt **außerhalb des Kernpfads** und kann den Nachtlauf, den Neustart oder das Gate nicht beeinflussen.
 
@@ -38,7 +38,10 @@ src/call/
   answer.ts    Frage → Thema → Antwort + Quellen; „not in the evidence“ als eigener Fall
   agent.ts     Omega-Agent: jedes Thema ist ein Omega-Tool; offline scriptedModel, live nur optional
   briefing.ts  30-Sekunden-Morgennotiz: was schiefging zuerst, dann Ergebnis, dann offene Entscheidung
-  page.ts      eigene Seite runs/<id>/morning-call.html: Vorlesen + Push-to-Talk (Web Speech API im Browser)
+  page.ts      Seite mit Vorlesen, Push-to-Talk (Web Speech API im Browser) und Vorschlagsfragen
+  voice.ts     Omega-Voice-Turn mit eigenem Text-Provider
+  server.ts    lokaler Server nur auf 127.0.0.1
+  crosscheck.ts  der Bericht prüft sich selbst: Zahlen aus summary.json gegen events.jsonl
 scripts/morning-call.ts   ask | brief | page
 ```
 
@@ -80,11 +83,12 @@ Tirion läuft headless wie im Team: `--mode build --access workspace --shell-san
 | Mo abends | Puffer | Review-Fixes. **Keine Änderungen am Nachtrechner** während N2 |
 | Mo 21. auf Di 22.12. | N2 (Edgar) | Morning Call läuft nicht mit. Er liest morgens nur das Ergebnis |
 | Di 22.12. vormittags | **P3 Briefing und Seite** | `briefing.ts`, `page.ts`: Vorlesen + Push-to-Talk im Browser. Abnahme an der **echten** N2-Ausgabe. 1–2 Sessions |
-| Di nachmittags | **P4 Demo** | 10–15 Sekunden Aufnahme mit echter Frage an die echte Nacht. README-Abschnitt als PR |
-| Mi 23.12. vormittags | **P5 Merge** | PR auf `main`, Sonar-Gate grün (neue Zeilen ≥ 80 % Coverage), Secret-Check sauber |
+| Di vormittags | **P4 Selbstprüfung** | `crosscheck.ts`: „Does the report match the log?“ nennt jede Abweichung zwischen Zusammenfassung und Log, Unbekanntes als „not checked“. 1 Session |
+| Di nachmittags | **P5 Demo** | 10–15 Sekunden Aufnahme mit echter Frage an die echte Nacht. README-Abschnitt als PR |
+| Mi 23.12. vormittags | **P6 Merge** | PR auf `main`, Sonar-Gate grün (neue Zeilen ≥ 80 % Coverage), Secret-Check sauber |
 | Mi bis 12:00 | Freeze | Danach nur noch Fehlerbehebung, wenn das Team sie braucht |
 
-**Kürzungsfolge, falls die Zeit knapp wird:** zuerst die Sprachnotiz über Omega-Voice streichen, dann Push-to-Talk (nur noch Vorlesen behalten). **P1 und P2 bleiben immer**, denn `ask` mit Quellen ist auch ohne Sprache ein eigenständiges Feature.
+**Kürzungsfolge, falls die Zeit knapp wird:** zuerst P4 streichen, dann Push-to-Talk (nur noch Vorlesen behalten). **P1 und P2 bleiben immer**, denn `ask` mit Quellen ist auch ohne Sprache ein eigenständiges Feature.
 
 ## 6. Nicht Teil meines Bereichs
 

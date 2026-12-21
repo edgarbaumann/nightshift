@@ -114,6 +114,14 @@ describe('renderCallPage and CALL_PAGE_SCRIPT', () => {
     expect(page).toContain('Answers come only from this run');
   });
 
+  it('offers suggested questions as buttons', () => {
+    const page = renderCallPage(night(), buildBriefing(night()));
+    for (const question of ['What went wrong?', 'What happened at the restart?', 'Did the quality gate pass?', 'What should I do next?']) {
+      expect(page).toContain(`<button type="button" class="suggestion" data-question="${question}">${question}</button>`);
+    }
+    expect(page).toContain('id="suggestions"');
+  });
+
   it('escapes every value from the evidence', () => {
     const summary = makeSummary({ shift_id: '<b>x</b>', failures: [{ event_id: 'E9', summary: '<img src=x onerror=alert(1)>' }] });
     const evidence = night({ summary });
@@ -130,7 +138,10 @@ describe('renderCallPage and CALL_PAGE_SCRIPT', () => {
   });
 
   it('ships a small script that speaks, listens and never writes HTML', () => {
-    for (const part of ['speechSynthesis', 'SpeechRecognition', "fetch('/ask'", 'application/json', 'textContent']) {
+    for (const part of [
+      'speechSynthesis', 'SpeechRecognition', "fetch('/ask'", 'application/json', 'textContent',
+      'dataset.question', 'I heard: ', 'Backed by evidence', 'Not in the evidence',
+    ]) {
       expect(CALL_PAGE_SCRIPT).toContain(part);
     }
     expect(CALL_PAGE_SCRIPT).not.toContain('innerHTML');

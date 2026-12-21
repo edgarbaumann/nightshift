@@ -1,6 +1,6 @@
 # Morning Call
 
-> Status 2026-12-21: specification and acceptance tests are in place; Tirion builds the code in steps P1 to P3 ([log](tirion-sessions-call.md)). Commands below work once the matching step is merged.
+> Status 2026-12-21: specification and acceptance tests are in place; Tirion builds the code in steps P1 to P4 ([log](tirion-sessions-call.md)). Commands below work once the matching step is merged.
 
 Morning Call lets you **ask the night shift what happened** – typed or spoken – and get a short answer that **names its evidence**: an event ID from `runs/<shift_id>/events.jsonl` or a field of `summary.json`. If the evidence does not answer the question, Morning Call says so instead of guessing. It also reads a 30-second voice note of the night, starting with what went wrong.
 
@@ -14,6 +14,7 @@ node --import tsx scripts/morning-call.ts ask   "$run" "What happened at the res
 node --import tsx scripts/morning-call.ts agent "$run" "Did the quality gate pass?"      # P2, through Omega
 node --import tsx scripts/morning-call.ts brief "$run"                                  # P3, the voice note as text
 node --import tsx scripts/morning-call.ts serve "$run"                                  # P3, page with voice on 127.0.0.1
+node --import tsx scripts/morning-call.ts ask   "$run" "Does the report match the log?" # P4, the report fact-checks itself
 ```
 
 Example answer (test data):
@@ -24,6 +25,14 @@ Sources: E5, E6, summary.restarts
 ```
 
 Questions it understands: overview, changes, failures, restart, quality gate, cost and next action, in English and a few German words. Anything else goes to a search over the evidence, which answers with "No direct answer. Closest evidence: …".
+
+## The report fact-checks itself
+
+Ask "Does the report match the log?" and Morning Call recomputes the numbers of `summary.json` from `events.jsonl`: restarts, patches, attempts, the funnel proposed ≥ verified ≥ merged ≥ confirmed fixed, the duration, every event the summary names, and duplicate event IDs. It leads with every mismatch; a value that is unknown is reported as not checked, never as a match.
+
+```text
+1 mismatch between the summary and the event log. Attempts: summary.attempts is 2, but the event log shows 1 task start. 6 other checks passed.
+```
 
 ## Why you can trust an answer
 
@@ -61,4 +70,5 @@ Offline, a scripted model picks the tool from the question, so the jury can run 
 
 1. `serve` on the real night run, press **Play briefing**: the voice note starts with what went wrong.
 2. Press **Speak** and ask "What happened at the restart?": the answer names the event of the restart and the reused step.
-3. Ask "Did the quality gate pass?": the answer shows the SonarQube link of the checked task.
+3. Ask "Did the quality gate pass?": the answer shows the SonarQube link of the checked task, or says the gate did not run.
+4. Press **Does the report match the log?**: the report checks its own numbers against the log.

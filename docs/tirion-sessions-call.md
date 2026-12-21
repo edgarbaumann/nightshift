@@ -7,7 +7,7 @@ Every Tirion session for Morning Call (issue #4, `src/call/`) is listed here, fo
 | Claude Code (planning and review) | Tirion (product code) |
 | --- | --- |
 | Research, plan ([bauplan-morning-call.md](bauplan-morning-call.md)), interfaces | `src/call/**`, `scripts/morning-call.ts` |
-| Acceptance tests written before the code: `test/call-answer.test.ts`, `test/call-agent.test.ts`, `test/call-voice.test.ts`, fixtures in `test/call-fixtures.ts` | Implementation until those tests pass, plus any extra tests in new `test/call-*.test.ts` files |
+| Acceptance tests written before the code: `test/call-answer.test.ts`, `test/call-agent.test.ts`, `test/call-voice.test.ts`, `test/call-crosscheck.test.ts`, fixtures in `test/call-fixtures.ts` | Implementation until those tests pass, plus any extra tests in new `test/call-*.test.ts` files |
 | Tirion prompts in [tirion-prompts/](tirion-prompts/) (`2026-12-21-call-*.md`) | Fixes for review findings |
 | Review, typecheck, full test suite, coverage, secret check, this log | |
 
@@ -24,10 +24,11 @@ Tirion 0.5.0.983 on macOS (Apple silicon), provider `openai_codex` (ChatGPT subs
 | | | P1 | gpt-6.3-astra | [Ask with evidence](tirion-prompts/2026-12-21-call-p1.md) | | |
 | | | P2 | gpt-6.3-astra | [Omega agent and evidence search](tirion-prompts/2026-12-21-call-p2.md) | | |
 | | | P3 | gpt-6.3-astra | [Briefing, page, voice turn and local server](tirion-prompts/2026-12-21-call-p3.md) | | |
+| | | P4 | gpt-6.3-astra | [The report fact-checks itself](tirion-prompts/2026-12-21-call-p4.md) | | |
 
 ## Review checklist after each session
 
-- Read the diff. Only `src/call/**`, `scripts/morning-call.ts` and new `test/call-*.test.ts` files may change; the acceptance tests must be unchanged (`git diff --stat -- test/call-answer.test.ts test/call-agent.test.ts test/call-voice.test.ts test/call-fixtures.ts` is empty).
+- Read the diff. Only `src/call/**`, `scripts/morning-call.ts` and new `test/call-*.test.ts` files may change; the acceptance tests must be unchanged (`git diff --stat -- test/call-answer.test.ts test/call-agent.test.ts test/call-voice.test.ts test/call-crosscheck.test.ts test/call-fixtures.ts` is empty).
 - `npm run typecheck`, `npm run build`, whole suite `npm test`, coverage of `src/call/`, `npm run check:secrets`.
 - Facts only come from tool results, never from model text. Every value from the evidence is escaped on the page.
 - Record the session ID, duration, tool calls, result and cost in the table above, then add a short review section below.

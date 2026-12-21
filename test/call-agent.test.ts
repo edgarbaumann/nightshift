@@ -60,7 +60,8 @@ describe('searchEvidence (Omega memory, no model)', () => {
 
 describe('morningCallTools', () => {
   it('offers one Omega tool per topic and one search tool', () => {
-    expect(morningCallTools(night()).map((tool) => tool.name)).toEqual([
+    // Later steps may append tools (P4 adds cross_check); the first eight stay fixed.
+    expect(morningCallTools(night()).map((tool) => tool.name).slice(0, 8)).toEqual([
       ...TOPICS.map((topic) => `topic_${topic}`), 'search_evidence',
     ]);
   });
