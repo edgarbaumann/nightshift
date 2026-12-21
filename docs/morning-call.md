@@ -23,6 +23,8 @@ node --import tsx scripts/morning-call.ts faq   "$run"                          
 
 `eval` asks twelve questions against the selected run. A passing run prints `Omega eval: 12 of 12 cases passed.` Otherwise it lists the failed cases and each judge’s reason, then exits with status 1.
 
+The page shows the Omega eval result under the briefing, loaded from `GET /eval`.
+
 Example answer (test data):
 
 ```text
