@@ -4,6 +4,8 @@ export { askAgent, morningCallTools, type AgentAnswer } from './agent.js';
 export { buildBriefing, type Briefing } from './briefing.js';
 export { crossCheck, crossCheckAnswer, isCrossCheckQuestion, type CheckResult } from './crosscheck.js';
 export { CALL_PAGE_SCRIPT, CALL_PAGE_STYLE, renderCallPage } from './page.js';
+export { checkPremise, PREMISE_PREFIX } from './premise.js';
+export { isRepeatQuestion, repeatAnswer } from './repeats.js';
 export { startMorningCallServer, type MorningCallServer } from './server.js';
 export { textSpeechProvider, voiceAsk } from './voice.js';
 export { runMain, runMorningCall } from './cli.js';

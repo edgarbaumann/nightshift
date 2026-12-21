@@ -37,6 +37,23 @@ export function failingItems({ summary, events }: RunEvidence, describe = descri
   return [...items.values()];
 }
 
+export function failureLines(items: ReportFailure[]): string {
+  return items.map((item) => `${item.summary} (${item.event_id}).`).join(' ');
+}
+
+export function restartIds(events: ReportEvent[]): string[] {
+  return events.filter((event) => event.process_change === true).map((event) => event.event_id);
+}
+
+export function restartDetail(ids: string[]): string {
+  const frequency = ids.length === 1 ? 'once' : `${ids.length} times`;
+  return `process restarted ${frequency} (${ids.join(', ')}).`;
+}
+
+export function reusedIds(events: ReportEvent[]): string[] {
+  return events.filter((event) => event.outcome === 'reused').map((event) => event.event_id);
+}
+
 export function quantity(count: number, noun: string, plural = `${noun}s`): string {
   return `${count} ${count === 1 ? noun : plural}`;
 }
@@ -50,6 +67,13 @@ export function gateResult(outcome: EventOutcome) {
   if (outcome === 'failed' || outcome === 'reject') return 'failed';
   if (outcome === 'blocked') return 'blocked';
   return UNKNOWN;
+}
+
+export function gateLine(event: ReportEvent): string {
+  const status = gateResult(event.outcome);
+  const result = status === 'blocked' ? 'not run, blocked' : status;
+  const link = evidenceLink(event.evidence);
+  return `Task ${event.task_id || UNKNOWN}: quality gate ${result} (${event.event_id})${link}.`;
 }
 
 export function latestGates(events: ReportEvent[]): ReportEvent[] {

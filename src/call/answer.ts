@@ -5,7 +5,11 @@ import { NO_FAILURES, NO_RESTARTS } from '../report/prepare.js';
 import type { ReportEvent } from '../report/types.js';
 import { crossCheckAnswer, isCrossCheckQuestion } from './crosscheck.js';
 import type { RunEvidence } from './evidence.js';
-import { drillPrefix, evidenceLink, failingItems, gateResult, isPatch, latestGates, missingEventLog, quantity } from './facts.js';
+import {
+  drillPrefix, failingItems, failureLines, gateLine, isPatch, latestGates, missingEventLog, quantity, reusedIds,
+} from './facts.js';
+import { checkPremise } from './premise.js';
+import { isRepeatQuestion, repeatAnswer } from './repeats.js';
 
 export const TOPICS = ['overview', 'changes', 'failures', 'recovery', 'gate', 'cost', 'next_action'] as const;
 export type Topic = typeof TOPICS[number];
@@ -18,8 +22,11 @@ const rules: [Topic, string[]][] = [
   ['recovery', ['restart', 'recover', 'crash', 'resume', 'plug', 'kill', 'neustart', 'absturz']],
   ['failures', ['fail', 'error', 'wrong', 'broke', 'problem', 'reject', 'fehler', 'schief']],
   ['next_action', ['next', 'decide', 'decision', 'human', 'todo', 'to do', 'should i', 'entscheid', 'nächst']],
-  ['changes', ['change', 'patch', 'fix', 'diff', 'commit', 'geändert', 'änderung']],
-  ['overview', ['summar', 'overview', 'how did', 'how was', 'night', 'what happened', 'status', 'nacht', 'überblick']],
+  ['changes', ['change', 'patch', 'fix', 'diff', 'commit', 'geändert', 'änderung', 'tirion']],
+  ['overview', [
+    'summar', 'overview', 'how did', 'how was', 'night', 'what happened', 'status', 'nacht', 'überblick',
+    'how long', 'duration', 'wie lange', 'dauer',
+  ]],
 ];
 
 export function classifyQuestion(question: string): Topic | null {
@@ -81,25 +88,52 @@ function failures(evidence: RunEvidence): Reply {
   }
   const sources = items.map((item) => item.event_id);
   if (Array.isArray(recorded) && recorded.length) sources.unshift('summary.failures');
-  const text = items.map((item) => `${item.summary} (${item.event_id}).`).join(' ');
-  return { text, sources };
+  return { text: failureLines(items), sources };
 }
 
-function restart(event: ReportEvent): string {
-  const step = formatStep(event.step, event.step_name);
-  const when = step === null ? 'during' : `at ${step} of`;
-  const description = `Process restart ${when} ${event.task_id || UNKNOWN} (${event.event_id})`;
+function laterTaskStart(restart: ReportEvent, events: ReportEvent[]): ReportEvent | undefined {
+  if (restart.step !== null || !restart.task_id) return undefined;
+  let afterRestart = false;
+  for (const event of events) {
+    if (event === restart) afterRestart = true;
+    if (event.process_change === true || event.task_id !== restart.task_id) continue;
+    if (!afterRestart) return undefined;
+    if (event.step === null && event.outcome === 'started') return event;
+  }
+  return undefined;
+}
+
+function runIds(event: ReportEvent): string {
   const previous = event.previous_omega_run_id;
   const current = event.omega_run_id;
-  if (!previous && !current) return `${description}.`;
-  return `${description}: Omega run ${previous || UNKNOWN} continued as ${current || UNKNOWN}.`;
+  if (!previous && !current) return '';
+  return `: Omega run ${previous || UNKNOWN} continued as ${current || UNKNOWN}`;
+}
+
+function describe(event: ReportEvent, events: ReportEvent[]): Reply {
+  const start = laterTaskStart(event, events);
+  const citation = `(${event.event_id})${runIds(event)}`;
+  if (start) {
+    const time = formatTimestamp(start.timestamp);
+    const when = time === UNKNOWN ? 'later' : `at ${time}`;
+    return {
+      text: `Process restart before ${event.task_id} had started ${citation}; it started ${when} (${start.event_id}).`,
+      sources: [event.event_id, start.event_id],
+    };
+  }
+  const step = formatStep(event.step, event.step_name);
+  const when = step === null ? 'during' : `at ${step} of`;
+  return {
+    text: `Process restart ${when} ${event.task_id || UNKNOWN} ${citation}.`,
+    sources: [event.event_id],
+  };
 }
 
 function recovery({ events, summary }: RunEvidence): Reply {
-  const restarts = events.filter((event) => event.process_change === true);
-  const reused = events.filter((event) => event.outcome === 'reused').map((event) => event.event_id);
-  const lines = restarts.map(restart);
-  const sources = restarts.map((event) => event.event_id);
+  const restarts = events.filter((event) => event.process_change === true).map((event) => describe(event, events));
+  const reused = reusedIds(events);
+  const lines = restarts.map((restart) => restart.text);
+  const sources = restarts.flatMap((restart) => restart.sources);
   if (reused.length) {
     const verb = reused.length === 1 ? 'was' : 'were';
     lines.push(`${quantity(reused.length, 'completed step')} ${verb} reused, not repeated (${reused.join(', ')}).`);
@@ -111,13 +145,6 @@ function recovery({ events, summary }: RunEvidence): Reply {
     sources.push('summary.restarts');
   }
   return { text: lines.join(' ') || 'The evidence does not record any restart.', sources };
-}
-
-function gateLine(event: ReportEvent): string {
-  const status = gateResult(event.outcome);
-  const result = status === 'blocked' ? 'not run, blocked' : status;
-  const link = evidenceLink(event.evidence);
-  return `Task ${event.task_id || UNKNOWN}: quality gate ${result} (${event.event_id})${link}.`;
 }
 
 function gate({ events }: RunEvidence): Reply {
@@ -159,6 +186,9 @@ export function answerTopic(evidence: RunEvidence, topic: Topic): Answer {
 
 export function answerQuestion(evidence: RunEvidence, question: string): Answer {
   if (isCrossCheckQuestion(question)) return crossCheckAnswer(evidence);
+  const correction = checkPremise(evidence, question);
+  if (correction) return correction;
+  if (isRepeatQuestion(question)) return repeatAnswer(evidence);
   const topic = classifyQuestion(question);
   return topic ? answerTopic(evidence, topic) : refusal(evidence);
 }
