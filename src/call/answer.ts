@@ -3,6 +3,7 @@ import {
 } from '../report/format.js';
 import { NO_FAILURES, NO_RESTARTS } from '../report/prepare.js';
 import type { ReportEvent } from '../report/types.js';
+import { blindSpotAnswer, isBlindSpotQuestion } from './blindspots.js';
 import { crossCheckAnswer, isCrossCheckQuestion } from './crosscheck.js';
 import type { RunEvidence } from './evidence.js';
 import { eventIdIn, explainEvent, taskAnswer, taskIdIn } from './explain.js';
@@ -81,10 +82,32 @@ function changes({ events, summary }: RunEvidence): Reply {
   return { text: lines.join(' '), sources };
 }
 
+function blockedSteps(events: ReportEvent[]): Reply | null {
+  const groups = new Map<string, string[]>();
+  const sources: string[] = [];
+  for (const event of events) {
+    if (event.outcome !== 'blocked' || event.process_change === true) continue;
+    const name = typeof event.step_name === 'string' && event.step_name ? event.step_name : 'task';
+    const ids = groups.get(name) ?? [];
+    ids.push(event.event_id);
+    groups.set(name, ids);
+    sources.push(event.event_id);
+  }
+  if (!sources.length) return null;
+  const details = [...groups].map(([name, ids]) => `${name} (${ids.join(', ')})`).join('; ');
+  const verb = sources.length === 1 ? 'was' : 'were';
+  return {
+    text: `No step is recorded as failed, but ${quantity(sources.length, 'step')} ${verb} blocked: ${details}.`,
+    sources,
+  };
+}
+
 function failures(evidence: RunEvidence): Reply {
   const recorded = evidence.summary?.failures;
   const items = failingItems(evidence);
   if (!items.length) {
+    const blocked = blockedSteps(evidence.events);
+    if (blocked) return blocked;
     if (Array.isArray(recorded) && !recorded.length) return { text: NO_FAILURES, sources: ['summary.failures'] };
     return { text: 'The evidence does not say whether anything failed.', sources: [] };
   }
@@ -196,6 +219,7 @@ export function answerQuestion(evidence: RunEvidence, question: string): Answer 
   const task = taskIdIn(evidence, question);
   if (task) return taskAnswer(evidence, task);
   if (isStoryQuestion(question)) return storyAnswer(evidence);
+  if (isBlindSpotQuestion(question)) return blindSpotAnswer(evidence);
   const topic = classifyQuestion(question);
   return topic ? answerTopic(evidence, topic) : refusal(evidence);
 }

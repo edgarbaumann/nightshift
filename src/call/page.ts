@@ -4,7 +4,7 @@ import type { RunEvidence } from './evidence.js';
 
 const questions = [
   'What went wrong?', 'What happened at the restart?', 'Did the quality gate pass?', 'What should I do next?',
-  'Does the report match the log?', 'Was any work repeated?', 'Walk me through the night',
+  'Does the report match the log?', 'Was any work repeated?', 'Walk me through the night', "What don't you know?",
 ];
 
 function runLabel({ summary }: RunEvidence): string {

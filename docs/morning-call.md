@@ -27,7 +27,7 @@ Process restart at step 3 of 7 · test of task-1 (E5): Omega run omega-1 continu
 Sources: E5, E6, summary.restarts
 ```
 
-Questions it understands: overview, changes, failures, restart, quality gate, cost, next action, report consistency, repeated work ("Was any work repeated?"), the night’s story ("Walk me through the night"), individual events ("What is E9?") and individual tasks ("What happened to task 2?"), in English and a few German words. On the page, click an event ID under an answer to see what happened at that event. For questions like "Why did the quality gate pass?", it corrects a false premise about gates, merges, failures or restarts and cites the evidence. For other questions, the agent searches the evidence and can answer with "No direct answer. Closest evidence: …".
+Questions it understands: overview, changes, failures, restart, quality gate, cost, next action, report consistency, repeated work ("Was any work repeated?"), the night’s story ("Walk me through the night"), individual events ("What is E9?"), individual tasks ("What happened to task 2?") and blind spots ("What don't you know?"), in English and a few German words. On the page, click an event ID under an answer to see what happened at that event. For questions like "Why did the quality gate pass?", it corrects a false premise about gates, merges, failures or restarts and cites the evidence. For other questions, the agent searches the evidence and can answer with "No direct answer. Closest evidence: …".
 
 ## The report fact-checks itself
 
@@ -41,6 +41,7 @@ Ask "Does the report match the log?" and Morning Call recomputes the numbers of 
 
 - **The program finds the facts, the model only talks.** Every fact comes from code that reads the sanitized run files (`src/call/answer.ts` and `src/call/crosscheck.ts`). The Omega agent can only pick a tool; its own text never replaces a tool result (tested with a model that claims "Everything passed and was merged!").
 - **Unknown is unknown.** A missing value reads "unknown", never 0. "No failures recorded" and "the evidence does not say whether anything failed" are different answers.
+- **It says what the evidence does not record.** Morning Call lists empty fields, unreadable log lines and unknown results, citing the field, file or event it checked.
 - **A drill is never a night.** Every answer from a drill starts with "Drill (test run)".
 - **Blocked is not passed.** A quality gate that did not run is reported as "not run, blocked".
 - **Questions are redacted before the model sees them.** Omega’s input guardrails mask detected credentials and personal data such as email addresses. The router reads the redacted question, and the trace records `guardrail.redacted` when a check masks a match.
