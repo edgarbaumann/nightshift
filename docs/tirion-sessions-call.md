@@ -15,7 +15,7 @@ Before the first session, the acceptance tests were checked for consistency agai
 
 ## Setup
 
-Tirion 0.5.0.983 on macOS (Apple silicon), provider `openai_codex` (ChatGPT subscription, private account), model `gpt-6.3-astra`, reasoning effort `high`, session cost cap $1.00 (`limits.session_cost_cap_usd`). Headless flags as in the team setup: `--mode build --access workspace --shell-sandbox required --no-subagents --no-memory-auto-save --prompt-permission-mode allow-and-record --max-model-requests 30 --timeout 900`. Trace upload to the Tirion maintainers is off. Raw logs and result files stay local under `.nightshift/tirion/` (gitignored).
+Tirion 0.5.0.983 on macOS (Apple silicon), provider `openai_codex` (ChatGPT subscription, private account), model `gpt-6.3-astra`, reasoning effort `high`, session cost cap $1.00 (`limits.session_cost_cap_usd`). Headless flags as in the team setup: `--mode build --access workspace --shell-sandbox required --no-subagents --no-memory-auto-save --prompt-permission-mode allow-and-record --max-model-requests 30 --timeout 900`. Trace upload to the Tirion maintainers is off. A dry run against a local stand-in model (no quota, offline from any provider) confirmed beforehand that Vitest, the typecheck, writes to `runs/` and `.nightshift/`, temporary directories and a server on 127.0.0.1 all work inside the macOS shell sandbox. Raw logs and result files stay local under `.nightshift/tirion/` (gitignored).
 
 ## Sessions
 
@@ -31,4 +31,5 @@ Tirion 0.5.0.983 on macOS (Apple silicon), provider `openai_codex` (ChatGPT subs
 - Read the diff. Only `src/call/**`, `scripts/morning-call.ts` and new `test/call-*.test.ts` files may change; the acceptance tests must be unchanged (`git diff --stat -- test/call-answer.test.ts test/call-agent.test.ts test/call-voice.test.ts test/call-crosscheck.test.ts test/call-fixtures.ts` is empty).
 - `npm run typecheck`, `npm run build`, whole suite `npm test`, coverage of `src/call/`, `npm run check:secrets`.
 - Facts only come from tool results, never from model text. Every value from the evidence is escaped on the page.
+- The result file records every approval (`allow-and-record`). No command may have run outside the shell sandbox (`require_escalated`).
 - Record the session ID, duration, tool calls, result and cost in the table above, then add a short review section below.

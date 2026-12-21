@@ -30,9 +30,11 @@ describe('describeEvent', () => {
     expect(describeEvent(byId('E1'))).toBe('E1 · task-1 · task · started');
   });
 
-  it('shows unknown run ids at a process change', () => {
+  it('leaves out unknown run ids at a process change', () => {
     const event = makeEvent('E1', { process_change: true, previous_omega_run_id: null, omega_run_id: '' });
-    expect(describeEvent(event)).toBe('E1 · task-1 · task · started · process restart unknown -> unknown');
+    expect(describeEvent(event)).toBe('E1 · task-1 · task · started · process restart');
+    const half = makeEvent('E2', { process_change: true, previous_omega_run_id: null, omega_run_id: 'omega-2' });
+    expect(describeEvent(half)).toBe('E2 · task-1 · task · started · process restart unknown -> omega-2');
   });
 });
 

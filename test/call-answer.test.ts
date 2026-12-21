@@ -168,6 +168,19 @@ describe('answerTopic · recovery', () => {
     expect(answer.sources).toEqual(['E5', 'E6', 'summary.restarts']);
   });
 
+  it('names a restart outside a step and leaves out unknown Omega run ids', () => {
+    // Shape written by the exporter when the journal does not know the Omega run ids.
+    const unknownIds = [makeEvent('E1', { process_change: true, previous_omega_run_id: null, omega_run_id: '' })];
+    expect(answerTopic(night({ summary: makeSummary({ restarts: 1 }), events: unknownIds }), 'recovery').text)
+      .toBe('Process restart during task-1 (E1). Restarts recorded: 1.');
+    const knownIds = [makeEvent('E1', { process_change: true, previous_omega_run_id: 'omega-1', omega_run_id: 'omega-2' })];
+    expect(answerTopic(night({ summary: makeSummary({ restarts: null }), events: knownIds }), 'recovery').text)
+      .toBe('Process restart during task-1 (E1): Omega run omega-1 continued as omega-2.');
+    const oneKnown = [makeEvent('E1', { process_change: true, previous_omega_run_id: null, omega_run_id: 'omega-2' })];
+    expect(answerTopic(night({ summary: makeSummary({ restarts: null }), events: oneKnown }), 'recovery').text)
+      .toBe('Process restart during task-1 (E1): Omega run unknown continued as omega-2.');
+  });
+
   it('uses plural for several reused steps', () => {
     const events = [makeEvent('E1', { outcome: 'reused' }), makeEvent('E2', { outcome: 'reused' })];
     const answer = answerTopic(night({ summary: makeSummary({ restarts: null }), events }), 'recovery');
@@ -309,7 +322,7 @@ describe('loadRunEvidence and runMorningCall', () => {
     try {
       const evidence = loadRunEvidence(dir);
       expect(evidence).toMatchObject({ summary: null, events: [], unreadable: 0 });
-      expect(evidence.notices.length).toBe(2);
+      expect(evidence.notices).toHaveLength(2);
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 
