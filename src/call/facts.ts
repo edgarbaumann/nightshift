@@ -11,16 +11,19 @@ const failureVerbs = new Map<EventOutcome, string>([
   ['failed', 'failed'], ['reject', 'was rejected'], ['needs_human', 'needs a human'],
 ]);
 
+export function evidenceLink(url: string | null): string {
+  return typeof url === 'string' && /^https?:\/\//i.test(url) && URL.canParse(url) ? ` · ${url}` : '';
+}
+
+export function recordedFailures(summary: RunEvidence['summary']): ReportFailure[] {
+  if (!Array.isArray(summary?.failures)) return [];
+  return summary.failures.filter((item) => typeof item?.event_id === 'string' && typeof item.summary === 'string');
+}
+
 /** Prefer the summary's description when it and the log cite the same event. */
 export function failingItems({ summary, events }: RunEvidence): ReportFailure[] {
   const items = new Map<string, ReportFailure>();
-  if (Array.isArray(summary?.failures)) {
-    for (const item of summary.failures) {
-      if (typeof item?.event_id === 'string' && typeof item.summary === 'string') {
-        items.set(item.event_id, item);
-      }
-    }
-  }
+  for (const item of recordedFailures(summary)) items.set(item.event_id, item);
   for (const event of events) {
     const verb = failureVerbs.get(event.outcome);
     if (!verb || items.has(event.event_id)) continue;

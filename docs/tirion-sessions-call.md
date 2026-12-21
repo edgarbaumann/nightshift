@@ -22,7 +22,7 @@ Tirion 0.5.0.983 on macOS (Apple silicon), provider `openai_codex` (ChatGPT subs
 | Date (UTC) | Session | Step | Model | Task | Result | Cost |
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-21 | `sess_826c93120e4d33e3` | P1 | gpt-6.3-astra | [Ask with evidence](tirion-prompts/2026-12-21-call-p1.md) | Success in 3 min 13 s, 19 tool calls (2 failed, see review). 71/71 P1 acceptance tests, 100 % lines and 89.6 % branches of `src/call/`, one extra test file by Tirion. Tirion reported `incomplete` because the prompt's filtered typecheck ends in `grep`, which exits 1 when it finds nothing | $0.67 at list price, covered by the ChatGPT Plus subscription |
-| | | P2 | gpt-6.3-astra | [Omega agent and evidence search](tirion-prompts/2026-12-21-call-p2.md) | | |
+| 2026-12-21 | `sess_e21ec06b99a4c008` | P2 | gpt-6.3-astra | [Omega agent and evidence search](tirion-prompts/2026-12-21-call-p2.md) | Success in 2 min 11 s, 13 tool calls, 0 failed. `search.ts` (Omega memory search), `agent.ts` (Omega agent with one tool per topic plus `search_evidence`), `agent` CLI command; 88 tests in the P1/P2 files, 100 % lines and 88.7 % branches of `src/call/` | $0.50 at list price, covered by the ChatGPT Plus subscription |
 | | | P3 | gpt-6.3-astra | [Briefing, page, voice turn and local server](tirion-prompts/2026-12-21-call-p3.md) | | |
 | | | P4 | gpt-6.3-astra | [The report fact-checks itself](tirion-prompts/2026-12-21-call-p4.md) | | |
 
@@ -40,3 +40,9 @@ Tirion 0.5.0.983 on macOS (Apple silicon), provider `openai_codex` (ChatGPT subs
 - Checked afterwards: only allowed paths changed, acceptance tests unchanged, typecheck clean outside the P2–P4 test files, build passed, suite without the P2–P4 files 357/357, `npm run check:secrets` clean, no permission was auto-approved and the sandbox was not degraded.
 - The two failed tool calls were the prompt's filtered typecheck: `grep` exits 1 when it finds no error, which Tirion read as a failure, then the unfiltered typecheck, which fails by design on the P2–P4 test files. The P2–P4 prompts now print a count that must be 0.
 - A local `eslint-plugin-unicorn` run flags three single-parameter callbacks passed directly to `filter`/`map` (`isPatch`, `restart`, `gateLine`). SonarCloud's S7727 only flagged the two-parameter `renderEvent(event, index)` on `main`, not the one-parameter `prose`, so these three are not expected to count; the P2–P4 prompts now forbid passing multi-parameter functions directly.
+
+## Review of P2 (`sess_e21ec06b99a4c008`)
+
+- Claude Code read the diff: `search.ts` ingests one document per event, failure and next action with a unique id, searches the Omega memory store without a model and maps hits back through the index in `sourceUri`. `agent.ts` runs an Omega agent with the topic tools and `search_evidence`; the facts come from the last successful tool result, model text only goes to `modelText`.
+- Checked afterwards: only allowed paths changed, acceptance tests unchanged, typecheck clean outside the P3/P4 test files, build passed, suite without the P3/P4 files 374/374, `npm run check:secrets` clean, no auto-approved permission, sandbox not degraded.
+- Local SonarJS run: two new findings, both code smells on SonarCloud (checked with `api/rules/search`): `function-return-type` (S3800) on `readInput` in `cli.ts` and `no-misleading-array-reverse` (S4043, CODE_SMELL, MAJOR) on `hits.sort(...)` in `search.ts`. Neither affects the reliability or security rating; left as they are.

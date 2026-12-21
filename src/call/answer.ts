@@ -4,7 +4,7 @@ import {
 import { NO_FAILURES, NO_RESTARTS } from '../report/prepare.js';
 import type { EventOutcome, ReportEvent } from '../report/types.js';
 import type { RunEvidence } from './evidence.js';
-import { drillPrefix, failingItems, isPatch, latestGates } from './facts.js';
+import { drillPrefix, evidenceLink, failingItems, isPatch, latestGates } from './facts.js';
 
 export const TOPICS = ['overview', 'changes', 'failures', 'recovery', 'gate', 'cost', 'next_action'] as const;
 export type Topic = typeof TOPICS[number];
@@ -122,8 +122,7 @@ const gateResults = new Map<EventOutcome, string>([
 
 function gateLine(event: ReportEvent): string {
   const result = gateResults.get(event.outcome) ?? UNKNOWN;
-  const url = event.evidence;
-  const link = typeof url === 'string' && /^https?:\/\//i.test(url) && URL.canParse(url) ? ` · ${url}` : '';
+  const link = evidenceLink(event.evidence);
   return `Task ${event.task_id || UNKNOWN}: quality gate ${result} (${event.event_id})${link}.`;
 }
 
@@ -166,7 +165,10 @@ export function answerTopic(evidence: RunEvidence, topic: Topic): Answer {
 
 export function answerQuestion(evidence: RunEvidence, question: string): Answer {
   const topic = classifyQuestion(question);
-  if (topic) return answerTopic(evidence, topic);
+  return topic ? answerTopic(evidence, topic) : refusal(evidence);
+}
+
+export function refusal(evidence: RunEvidence): Answer {
   return {
     topic: null, known: false, sources: [],
     text: drillPrefix(evidence) + "I can only answer from this run's evidence. Ask about: overview, changes, failures, restart, quality gate, cost or next action.",
