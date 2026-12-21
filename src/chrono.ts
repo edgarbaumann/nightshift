@@ -5,7 +5,7 @@ import { cleanEnv, runChronoProcess } from './m2-process.js';
 import { LocalAzureAdapter, startAzureReplacement } from './azure-local.js';
 import { startChronoForwarder } from './chrono-forwarder.js';
 import { hostTool } from './host-tools.js';
-import { askAgent, reviewAgent, reviewInput, triageAgent, triageInput } from './omega-agents.js';
+import { askAgent, reviewAgent, reviewInput, skepticAgent, triageAgent, triageInput } from './omega-agents.js';
 import { save } from './state.js';
 import type { Worker } from './workflow.js';
 
@@ -78,8 +78,13 @@ export class ChronoWorker implements Worker {
     return this.finding.base;
   }
   get review() {
-    return this.liveTransport ? async (revision: string) => this.consult(reviewAgent,
-      reviewInput(this.finding, this.git(this.repo, 'show', '--format=', revision), `passed:${revision}`), ['accept', 'reject']) : undefined;
+    return this.liveTransport ? async (revision: string) => {
+      const input = reviewInput(this.finding, this.git(this.repo, 'show', '--format=', revision), `passed:${revision}`);
+      for (const role of [reviewAgent, skepticAgent]) {
+        if (await this.consult(role, input, ['accept', 'reject']) !== 'accept') return `reject:${role.id}`;
+      }
+      return 'accept';
+    } : undefined;
   }
   private async consult(role: typeof triageAgent, input: string, allowed: readonly string[]) {
     const adapter = new LocalAzureAdapter(this.budgetPath ?? join(this.dir, 'azure-budget.json'));

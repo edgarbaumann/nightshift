@@ -68,7 +68,7 @@ export async function runItem(dir: string, task: string, worker: Worker, onStart
       if (!tested()) throw Error('Missing fixture test');
       if (worker.review) {
         const decision = await worker.review(revision()!);
-        if (decision !== 'accept') throw Error('Reviewer agent rejected the candidate');
+        if (decision !== 'accept') throw Error(`Candidate rejected (${decision})`);
         return decision;
       }
       const answer = await verifier.run({ id: 'm1-verifier', name: 'M1 verifier', model: model.id, instructions: 'Verify the offline fixture.' }, { input: 'Fixture test passed.' });

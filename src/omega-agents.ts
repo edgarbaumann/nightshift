@@ -14,11 +14,21 @@ export const reviewAgent: Role = {
   instructions: 'You review one candidate patch produced by another agent. Answer with exactly one word: "accept" when the diff only qualifies the reported global parser call as the Number method and the Docker test run passed, otherwise "reject".',
 };
 
+export const skepticAgent: Role = {
+  id: 'nightshift-skeptic', name: 'Nightshift second reviewer',
+  instructions: 'You are the second, independent reviewer of a candidate patch. Look for any way the change could alter behaviour: shadowed names, a different radix or argument, changed whitespace or other lines. Answer with exactly one word: "accept" only when you find none, otherwise "reject".',
+};
+export const reporterAgent: Role = {
+  id: 'nightshift-reporter', name: 'Nightshift morning reporter',
+  instructions: 'You write the morning note for a maintainer about an unattended night shift. Use only the facts given. Write at most five short German sentences: what was repaired, what failed or was rejected and why, the cost, and what needs a human decision. Do not invent numbers.',
+};
+
 export async function askAgent(endpoint: AgentEndpoint, role: Role, input: string, allowed: readonly string[]): Promise<string> {
   const providers = new ProviderRegistry();
   providers.register(gatewayModel({ id: chronoModel, model: chronoModel, baseUrl: endpoint.url, apiKey: endpoint.token, apiMode: 'chat', retry: false }));
   const runtime = new OmegaRuntime({ providers, journal: false });
   const output = await runtime.run({ ...role, model: chronoModel }, { input });
+  if (!allowed.length) return String(output.content).trim();
   const answer = String(output.content).trim().toLowerCase().replace(/[^a-z]/g, '');
   if (!allowed.includes(answer)) throw Error(`${role.name} gave no valid decision`);
   return answer;

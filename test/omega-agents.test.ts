@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { expect, test } from 'vitest';
 import { chronoModel, LocalAzureAdapter } from '../src/azure-local.js';
 import { startBudgetedChronoTransport } from '../src/chrono-forwarder.js';
-import { askAgent, reviewAgent, triageAgent } from '../src/omega-agents.js';
+import { askAgent, reporterAgent, reviewAgent, skepticAgent, triageAgent } from '../src/omega-agents.js';
 
 async function fakeModel(answer: string) {
   const seen: Array<{ auth?: string; body: { model: string; messages: Array<{ role: string; content: unknown }> } }> = [];
@@ -51,4 +51,14 @@ test('agent requests pass the budgeted Chrono proxy and are billed', async () =>
     expect(forwarder.requests()).toBe(1);
     expect(adapter.snapshot()).toMatchObject({ reservedCents: 0, requests: 1 });
   } finally { await forwarder.close(); rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('the second reviewer and the morning reporter are their own Omega agents', async () => {
+  const model = await fakeModel('Reject');
+  try {
+    expect(await askAgent({ url: model.url, token: 't' }, skepticAgent, 'diff', ['accept', 'reject'])).toBe('reject');
+    expect(await askAgent({ url: model.url, token: 't' }, reporterAgent, 'facts', [])).toBe('Reject');
+    expect(JSON.stringify(model.seen[0].body.messages)).toContain('second, independent reviewer');
+    expect(JSON.stringify(model.seen[1].body.messages)).toContain('morning note');
+  } finally { await model.close(); }
 });
