@@ -36,8 +36,11 @@ describe('Morning Call on a real rehearsal export', () => {
   });
 
   it('says what the export does not know', () => {
+    // Spec change in P9: blocked steps are named when nothing is recorded as failed.
     expect(answerQuestion(evidence(), 'Any errors?')).toMatchObject({
-      known: false, text: 'Drill (test run): The evidence does not say whether anything failed.',
+      known: true,
+      text: 'Drill (test run): No step is recorded as failed, but 6 steps were blocked: publish (E6, E14, E22); gate (E7, E15, E23).',
+      sources: ['E6', 'E7', 'E14', 'E15', 'E22', 'E23'],
     });
     expect(answerQuestion(evidence(), 'How much did it cost?')).toMatchObject({ known: false, text: 'Drill (test run): Cost was not recorded.' });
     expect(answerQuestion(evidence(), 'What happened at the restart?').text).toBe('Drill (test run): No process restarts recorded.');

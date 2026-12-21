@@ -12,6 +12,7 @@ function introduction(summary: ReportSummary | null, sources: Set<string>): stri
   if (summary.kind === 'night') kind = 'It was a night run';
   if (summary.kind === 'drill') kind = 'This was a drill, not a night run,';
   if (!isCount(summary.duration_ms)) return `${kind} lasting an unknown amount of time.`;
+  if (summary.duration_ms < MS_PER_MINUTE) return `${kind} lasting less than a minute.`;
   const minutes = Math.floor(summary.duration_ms / MS_PER_MINUTE);
   return `${kind} lasting ${quantity(Math.floor(minutes / 60), 'hour')} ${quantity(minutes % 60, 'minute')}.`;
 }

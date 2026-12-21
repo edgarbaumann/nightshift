@@ -2,10 +2,11 @@ import { escapeHtml, UNKNOWN } from '../report/format.js';
 import type { Briefing } from './briefing.js';
 import type { RunEvidence } from './evidence.js';
 
-const questions = [
+export const CALL_QUESTIONS = [
   'What went wrong?', 'What happened at the restart?', 'Did the quality gate pass?', 'What should I do next?',
-  'Does the report match the log?',
-];
+  'Does the report match the log?', 'Was any work repeated?', 'Walk me through the night', "What don't you know?",
+  'Who did what?',
+] as const;
 
 function runLabel({ summary }: RunEvidence): string {
   if (!summary) return 'Run summary missing';
@@ -17,7 +18,7 @@ function runLabel({ summary }: RunEvidence): string {
 export function renderCallPage(evidence: RunEvidence, briefing: Briefing): string {
   const id = evidence.summary?.shift_id ?? evidence.events[0]?.shift_id;
   const shift = escapeHtml(typeof id === 'string' ? id : UNKNOWN);
-  const suggestions = questions.map((question) => {
+  const suggestions = CALL_QUESTIONS.map((question) => {
     const text = escapeHtml(question);
     return `<button type="button" class="suggestion" data-question="${text}">${text}</button>`;
   }).join('\n');
@@ -109,7 +110,7 @@ if (!synth) {
 
 function updateControls() {
   input.readOnly = waiting || listening;
-  for (const button of form.querySelectorAll('button')) {
+  for (const button of document.querySelectorAll('#ask-form button, .source')) {
     button.disabled = waiting || (listening && button !== mic);
   }
   play.disabled = !synth || listening || waiting;
@@ -127,7 +128,17 @@ function element(tag, style, text) {
 function showAnswer(answer) {
   const card = element('li', 'card', '');
   const sources = element('div', 'row sources', answer.sources.length ? 'Sources:' : 'Sources: none');
-  for (const source of answer.sources) sources.append(element('code', '', source));
+  for (const source of answer.sources) {
+    if (/^E\\d+$/.test(source)) {
+      const button = element('button', 'source', source);
+      button.type = 'button';
+      button.dataset.question = 'What is ' + source + '?';
+      bindQuestion(button);
+      sources.append(button);
+    } else {
+      sources.append(element('code', '', source));
+    }
+  }
   const label = answer.known ? 'Backed by evidence' : 'Not in the evidence';
   card.append(element('p', 'heard', 'I heard: ' + answer.voice.transcript),
     element('p', 'answer', answer.text), sources,
@@ -170,9 +181,10 @@ function submitQuestion(text) {
   input.value = text;
   form.requestSubmit();
 }
-for (const button of form.querySelectorAll('.suggestion')) {
+function bindQuestion(button) {
   button.addEventListener('click', () => submitQuestion(button.dataset.question));
 }
+for (const button of form.querySelectorAll('.suggestion')) bindQuestion(button);
 
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (Recognition) {
@@ -317,5 +329,6 @@ input { width: 100%; min-width: 0; padding: .75rem 1rem; font-size: 1.1rem; }
 .heard { font-style: italic; }
 .answer { font-size: 1.125rem; line-height: 1.6; margin: .6rem 0 1rem; }
 .sources { gap: .4rem; margin-bottom: 1rem; }
+.source { min-height: 2rem; border-radius: 2rem; padding: .2rem .65rem; font-size: .8125rem; color: var(--accent); }
 code { font: .8125rem/1.6 ui-monospace, monospace; background: var(--page); padding: .15rem .45rem; border-radius: .4rem; }
 `;

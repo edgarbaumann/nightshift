@@ -1,6 +1,6 @@
 # Morning Call
 
-> Status 2026-12-21: specification and acceptance tests are in place; Tirion builds the code in steps P1 to P4 ([log](tirion-sessions-call.md)). Commands below work once the matching step is merged.
+> Status 2026-12-21: built by Tirion in steps P1 to P10 ([log](tirion-sessions-call.md)). P1 to P4 are merged with PR #18, P5 to P10 are in PR #20.
 
 Morning Call lets you **ask the night shift what happened** – typed or spoken – and get a short answer that **names its evidence**: an event ID from `runs/<shift_id>/events.jsonl` or a field of `summary.json`. If the evidence does not answer the question, Morning Call says so instead of guessing. It also reads a 30-second voice note of the night, starting with what went wrong.
 
@@ -15,7 +15,13 @@ node --import tsx scripts/morning-call.ts agent "$run" "Did the quality gate pas
 node --import tsx scripts/morning-call.ts brief "$run"                                  # P3, the voice note as text
 node --import tsx scripts/morning-call.ts serve "$run"                                  # P3, page with voice on 127.0.0.1
 node --import tsx scripts/morning-call.ts ask   "$run" "Does the report match the log?" # P4, the report fact-checks itself
+node --import tsx scripts/morning-call.ts eval  "$run"                                  # P8, twelve offline Omega checks
+node --import tsx scripts/morning-call.ts faq   "$run"                                  # P10, all nine answers and the eval
 ```
+
+`faq` prints every suggested question in page order, each answer and its sources, then the Omega eval result. The last question, **Who did what?**, uses the event log to show Tirion’s fixes, verification decisions, how Omega continued after restarts or reused work, and the latest SonarQube gate for each task.
+
+`eval` asks twelve questions against the selected run. A passing run prints `Omega eval: 12 of 12 cases passed.` Otherwise it lists the failed cases and each judge’s reason, then exits with status 1.
 
 Example answer (test data):
 
@@ -24,7 +30,7 @@ Process restart at step 3 of 7 · test of task-1 (E5): Omega run omega-1 continu
 Sources: E5, E6, summary.restarts
 ```
 
-Questions it understands: overview, changes, failures, restart, quality gate, cost, next action and report consistency, in English and a few German words. For other questions, the agent searches the evidence and can answer with "No direct answer. Closest evidence: …".
+Questions it understands: overview, changes, failures, restart, quality gate, cost, next action, report consistency, repeated work ("Was any work repeated?"), the night’s story ("Walk me through the night"), individual events ("What is E9?"), individual tasks ("What happened to task 2?"), blind spots ("What don't you know?") and roles ("Who did what?"), in English and a few German words. On the page, click an event ID under an answer to see what happened at that event. For questions like "Why did the quality gate pass?", it corrects a false premise about gates, merges, failures or restarts and cites the evidence. For other questions, the agent searches the evidence and can answer with "No direct answer. Closest evidence: …".
 
 ## The report fact-checks itself
 
@@ -38,20 +44,24 @@ Ask "Does the report match the log?" and Morning Call recomputes the numbers of 
 
 - **The program finds the facts, the model only talks.** Every fact comes from code that reads the sanitized run files (`src/call/answer.ts` and `src/call/crosscheck.ts`). The Omega agent can only pick a tool; its own text never replaces a tool result (tested with a model that claims "Everything passed and was merged!").
 - **Unknown is unknown.** A missing value reads "unknown", never 0. "No failures recorded" and "the evidence does not say whether anything failed" are different answers.
+- **It says what the evidence does not record.** Morning Call lists empty fields, unreadable log lines and unknown results, citing the field, file or event it checked.
 - **A drill is never a night.** Every answer from a drill starts with "Drill (test run)".
 - **Blocked is not passed.** A quality gate that did not run is reported as "not run, blocked".
+- **Questions are redacted before the model sees them.** Omega’s input guardrails mask detected credentials and personal data such as email addresses. The router reads the redacted question, and the trace records `guardrail.redacted` when a check masks a match.
 - **Evidence is data.** Text inside the run files cannot change what Morning Call does.
 
 ## How it uses Omega
 
 | Omega 1.5.0 feature | Where |
 | --- | --- |
+| `agent()` with `secretsCheck` and `piiCheck` input guardrails in redaction mode | `src/call/agent.ts` |
 | `runAgent` with tools, one per topic plus `search_evidence` and `cross_check` | `src/call/agent.ts` |
+| `createOmega().evaluate` with a twelve-case suite. Judges check the exact tool sequence, tool success, at most two model turns, sources and drill labels. Specific cases also check premise correction, redaction, prompt injection and refusal to guess. | `src/call/evals.ts` |
 | Memory ingestion and search without a model (`ingestMemoryDocument`, `InMemoryMemoryStore`) | `src/call/search.ts` |
 | Voice turn with a custom speech provider and a latency budget (`runOmegaVoiceTurn`) | `src/call/voice.ts` |
 | Trace of every run (`InMemoryTraceSink`: `tool.started`, `tool.finished`, …) | returned with each agent answer |
 
-Offline, a scripted model picks the tool from the question, so the jury can run everything from a fresh checkout without keys.
+Offline, a stateless `functionModel` picks the tool from the redacted question, so the jury can run everything from a fresh checkout without keys.
 
 ## Security and privacy
 
@@ -72,3 +82,4 @@ Offline, a scripted model picks the tool from the question, so the jury can run 
 2. Press **Speak** and ask "What happened at the restart?": the answer names the event of the restart and the reused step.
 3. Ask "Did the quality gate pass?": the answer shows the SonarQube link of the checked task, or says the gate did not run.
 4. Press **Does the report match the log?**: the report checks its own numbers against the log.
+5. With `run` set to the real night’s run directory, run `node --import tsx scripts/morning-call.ts faq "$run"`. Show the event IDs under **Who did what?** and the Omega eval result below it.
