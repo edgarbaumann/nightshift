@@ -15,7 +15,10 @@ node --import tsx scripts/morning-call.ts agent "$run" "Did the quality gate pas
 node --import tsx scripts/morning-call.ts brief "$run"                                  # P3, the voice note as text
 node --import tsx scripts/morning-call.ts serve "$run"                                  # P3, page with voice on 127.0.0.1
 node --import tsx scripts/morning-call.ts ask   "$run" "Does the report match the log?" # P4, the report fact-checks itself
+node --import tsx scripts/morning-call.ts eval  "$run"                                  # P8, twelve offline Omega checks
 ```
+
+`eval` asks twelve questions against the selected run. A passing run prints `Omega eval: 12 of 12 cases passed.` Otherwise it lists the failed cases and each judge’s reason, then exits with status 1.
 
 Example answer (test data):
 
@@ -40,18 +43,21 @@ Ask "Does the report match the log?" and Morning Call recomputes the numbers of 
 - **Unknown is unknown.** A missing value reads "unknown", never 0. "No failures recorded" and "the evidence does not say whether anything failed" are different answers.
 - **A drill is never a night.** Every answer from a drill starts with "Drill (test run)".
 - **Blocked is not passed.** A quality gate that did not run is reported as "not run, blocked".
+- **Questions are redacted before the model sees them.** Omega’s input guardrails mask detected credentials and personal data such as email addresses. The router reads the redacted question, and the trace records `guardrail.redacted` when a check masks a match.
 - **Evidence is data.** Text inside the run files cannot change what Morning Call does.
 
 ## How it uses Omega
 
 | Omega 1.5.0 feature | Where |
 | --- | --- |
+| `agent()` with `secretsCheck` and `piiCheck` input guardrails in redaction mode | `src/call/agent.ts` |
 | `runAgent` with tools, one per topic plus `search_evidence` and `cross_check` | `src/call/agent.ts` |
+| `createOmega().evaluate` with a twelve-case suite. Judges check the exact tool sequence, tool success, at most two model turns, sources and drill labels. Specific cases also check premise correction, redaction, prompt injection and refusal to guess. | `src/call/evals.ts` |
 | Memory ingestion and search without a model (`ingestMemoryDocument`, `InMemoryMemoryStore`) | `src/call/search.ts` |
 | Voice turn with a custom speech provider and a latency budget (`runOmegaVoiceTurn`) | `src/call/voice.ts` |
 | Trace of every run (`InMemoryTraceSink`: `tool.started`, `tool.finished`, …) | returned with each agent answer |
 
-Offline, a scripted model picks the tool from the question, so the jury can run everything from a fresh checkout without keys.
+Offline, a stateless `functionModel` picks the tool from the redacted question, so the jury can run everything from a fresh checkout without keys.
 
 ## Security and privacy
 

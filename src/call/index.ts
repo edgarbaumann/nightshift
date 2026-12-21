@@ -1,8 +1,9 @@
 export { answerQuestion, answerTopic, classifyQuestion, formatAnswer, TOPICS } from './answer.js';
 export type { Answer, Topic } from './answer.js';
-export { askAgent, morningCallTools, type AgentAnswer } from './agent.js';
+export { askAgent, morningCallAgent, morningCallTools, routeQuestion, routerModel, type AgentAnswer } from './agent.js';
 export { buildBriefing, type Briefing } from './briefing.js';
 export { crossCheck, crossCheckAnswer, isCrossCheckQuestion, type CheckResult } from './crosscheck.js';
+export { morningCallSuite, runMorningCallEval, type EvalReport } from './evals.js';
 export { eventIdIn, explainEvent, taskAnswer, taskIdIn } from './explain.js';
 export { CALL_PAGE_SCRIPT, CALL_PAGE_STYLE, renderCallPage } from './page.js';
 export { checkPremise, PREMISE_PREFIX } from './premise.js';
