@@ -5,8 +5,8 @@ import { setTimeout } from 'node:timers/promises';
 import { load, save } from './state.js';
 
 export const chronoAzureLimitUsd = 2;
-export const chronoScoringLimitUsd = 15;
-export const chronoAzureMaxRequests = 5;
+export const chronoScoringLimitUsd = 25;
+export const chronoAzureMaxRequests = 8;
 export const chronoModel = 'gpt-5.6-luna';
 export const chronoTokenLimits = { promptTokens: 128_000, completionTokens: 2_000 } as const;
 export const verifiedModelPrices = { [chronoModel]: { promptUsdPer1m: 0.40, completionUsdPer1m: 1.80 } } as const;

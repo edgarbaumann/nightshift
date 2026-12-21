@@ -16,11 +16,11 @@ const queue = { project: 'edgarbaumann_nightshift-chrono', branch: 'master', fin
 
 test('queue rejects unconfirmed, duplicate and unaffordable findings before scheduling', () => {
   expect(planChronoQueue(queue)).toMatchObject({ lateFrom: 1 });
-  expect(chronoMaxTaskCents).toBe(30);
+  expect(chronoMaxTaskCents).toBe(48);
   expect(() => planChronoQueue({ ...queue, findings: findings.slice(0, 2) })).toThrow('at least three');
   expect(() => planChronoQueue({ ...queue, findings: [{ ...findings[0], status: 'FIXED' }, ...findings.slice(1)] })).toThrow('open S7773');
   expect(() => planChronoQueue({ ...queue, findings: [...findings, { ...findings[0], id: 'alternate' }] })).toThrow('distinct locations');
-  expect(() => planChronoQueue({ ...queue, findings: Array.from({ length: 51 }, (_, index) => ({ ...findings[0], id: `next-${index}`, line: index + 10 })) })).toThrow('budget');
+  expect(() => planChronoQueue({ ...queue, findings: Array.from({ length: 53 }, (_, index) => ({ ...findings[0], id: `next-${index}`, line: index + 10 })) })).toThrow('budget');
 });
 
 test('eligibility requires a call to the global parser and a global Number receiver', () => {
