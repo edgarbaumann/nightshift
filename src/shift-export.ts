@@ -22,6 +22,59 @@ const reportOutcome = (step: Step, value: unknown, revision: string | null) => {
 
 type Counts = { proposed: number; checked: number; verified: number };
 
+type RecordValue = Record<string, unknown>;
+const recordValue = (value: unknown): RecordValue | undefined =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as RecordValue : undefined;
+const errorText = (value: unknown): string | undefined =>
+  typeof value === 'string' && value.trim() ? value.trim() : undefined;
+
+function failureEvidence(item: string) {
+  const snapshot = recordValue(load<unknown>(join(item, 'checkpoint.json')));
+  const checkpoint = recordValue(snapshot?.checkpoint);
+  const state = recordValue(checkpoint?.state);
+  const savedSteps = Array.isArray(state?.steps) ? state.steps : [];
+  let error = errorText(snapshot?.error) ?? errorText(checkpoint?.error);
+  for (let index = savedSteps.length - 1; !error && index >= 0; index--) {
+    const savedStep = recordValue(savedSteps[index]);
+    error = errorText(savedStep?.error) ?? errorText(recordValue(savedStep?.result)?.error);
+  }
+  return {
+    error: error ?? 'Task failed without a recorded reason',
+    omegaId: isOmegaId(snapshot?.omegaRunId) ? snapshot.omegaRunId : '',
+  };
+}
+
+function failedTaskEvents(
+  item: string,
+  task: string,
+  makeEvent: (step: Step | null, state: string, revision: string | null, omegaId: string) => { event_id: string },
+) {
+  const evidence = failureEvidence(item);
+  const rejectionPrefix = 'Candidate rejected (reject:';
+  const rejectedAgent = evidence.error.startsWith(rejectionPrefix) && evidence.error.endsWith(')')
+    ? evidence.error.slice(rejectionPrefix.length, -1)
+    : undefined;
+  const fix = outcome(item, 'fix');
+  const revision = isRevision(fix) ? fix : null;
+  if (rejectedAgent) makeEvent('verify', 'reject', revision, evidence.omegaId);
+  const failed = makeEvent(null, 'failed', revision, evidence.omegaId);
+  const reason = rejectedAgent ? `rejected by ${rejectedAgent}` : evidence.error;
+  return { failure: { event_id: failed.event_id, summary: `Task ${task}: ${reason}` } };
+}
+
+function reporterNextAction(dir: string, shift: Journal, finalEvent: { event_id: string } | undefined) {
+  if (!finalEvent) return null;
+  const reporter = load<{ text?: unknown }>(join(dir, 'morning-summary.json'));
+  if (typeof reporter?.text === 'string') return { text: reporter.text, event_id: finalEvent.event_id };
+  if (shift.plan?.mode === 'chrono-local') {
+    return {
+      text: 'Local rehearsal: replacement responses and exact diffs only; no Azure use or Docker results in this shift.',
+      event_id: finalEvent.event_id,
+    };
+  }
+  return null;
+}
+
 // Saved checkpoints are observations at task completion, not reconstructed step times.
 function checkpoints(item: string, local: boolean, counts: Counts) {
   const saved = new Map(steps.map(step => [step, outcome(item, step)]));
@@ -46,6 +99,7 @@ function projectEvents(dir: string, shift: Journal) {
   const started = shift.events[0].at;
   const starts = shift.events.filter(entry => entry.kind === 'task-started');
   const events = [];
+  const failures: Array<{ event_id: string; summary: string }> = [];
   let completed = 0;
   let restarts = 0;
   const counts = { proposed: 0, checked: 0, verified: 0 };
@@ -66,12 +120,22 @@ function projectEvents(dir: string, shift: Journal) {
       events.push(event(null, 'started', null, ''));
       continue;
     }
+    if (entry.kind === 'task-failed') {
+      const failure = failedTaskEvents(itemDir(dir, task), task, (step, state, revision, omegaId) => {
+        const projected = event(step, state, revision, omegaId);
+        events.push(projected);
+        return projected;
+      });
+      failures.push(failure.failure);
+      completed++;
+      continue;
+    }
     completed++;
     for (const { step, state, revision, omegaId } of checkpoints(itemDir(dir, task), local, counts)) {
       events.push(event(step, state, revision, omegaId));
     }
   }
-  return { events, attempts: starts.length, restarts, ...counts };
+  return { events, failures, attempts: starts.length, restarts, ...counts };
 }
 
 export function exportShift(id: string): string {
@@ -80,7 +144,7 @@ export function exportShift(id: string): string {
   const last = shift?.events.at(-1);
   if (!shift || last?.kind !== 'closed') throw Error('Only finalized shifts can be exported');
   const started = shift.events[0].at;
-  const { events, attempts, restarts, proposed, checked, verified } = projectEvents(dir, shift);
+  const { events, failures, attempts, restarts, proposed, checked, verified } = projectEvents(dir, shift);
   const budgetPath = join(dir, 'azure-budget.json');
   const azure = shift.plan?.mode === 'chrono-azure' || shift.plan?.mode === 'chrono-azure-probe';
   const budget = azure && existsSync(budgetPath) ? new LocalAzureAdapter(budgetPath).snapshot() : null;
@@ -89,11 +153,9 @@ export function exportShift(id: string): string {
     shift_id: id, kind: shift.plan?.mode === 'chrono-azure' ? 'night' : 'drill',
     started_at: timestamp(started), ended_at: timestamp(last.at), duration_ms: last.at - started,
     interventions: null, gaps: null, first_tirion_action: null, last_tirion_action: null,
-    attempts, checks: checked, restarts, proposed, verified, merged: 0, confirmed_fixed: 0, failures: null,
+    attempts, checks: checked, restarts, proposed, verified, merged: 0, confirmed_fixed: 0, failures,
     cost_usd: budget ? { spent: budget.spentCents / 100, reserved_open: budget.reservedCents / 100, budget: budget.limitCents / 100 } : null,
-    next_action: shift.plan?.mode === 'chrono-local' && finalEvent
-      ? { text: 'Local rehearsal: replacement responses and exact diffs only; no Azure use or Docker results in this shift.', event_id: finalEvent.event_id }
-      : null,
+    next_action: reporterNextAction(dir, shift, finalEvent),
   };
 
   const destination = join('runs', id);
