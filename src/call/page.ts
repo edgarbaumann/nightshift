@@ -41,6 +41,7 @@ export function renderCallPage(evidence: RunEvidence, briefing: Briefing): strin
       <p id="briefing">${escapeHtml(briefing.text)}</p>
       <button type="button" id="play" class="primary">Play briefing</button>
       <p class="muted" id="briefing-sources">Sources: ${escapeHtml(briefing.sources.join(', ') || 'none')}</p>
+      <p class="muted" id="omega-eval">Omega eval: checking…</p>
     </section>
     <form id="ask-form">
       <h2><label for="question">Ask about the night</label></h2>
@@ -71,6 +72,19 @@ const synth = window.speechSynthesis;
 let currentSpeech;
 let waiting = false;
 let listening = false;
+
+async function loadOmegaEval() {
+  const line = document.getElementById('omega-eval');
+  try {
+    const response = await fetch('/eval');
+    if (!response.ok) throw new Error('Request failed');
+    const report = await response.json();
+    line.textContent = report.text;
+  } catch {
+    line.textContent = 'Omega eval unavailable.';
+  }
+}
+loadOmegaEval();
 
 function stopSpeaking() {
   if (!currentSpeech) return;

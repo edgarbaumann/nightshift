@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { isRecord } from '../report/parse.js';
 import { buildBriefing } from './briefing.js';
+import { runMorningCallEval, type EvalReport } from './evals.js';
 import { loadRunEvidence, type RunEvidence } from './evidence.js';
 import { CALL_PAGE_SCRIPT, CALL_PAGE_STYLE, renderCallPage } from './page.js';
 import { voiceAsk } from './voice.js';
@@ -76,6 +77,7 @@ async function ask(req: IncomingMessage, res: ServerResponse, evidence: RunEvide
 
 function routes(evidence: RunEvidence) {
   const briefing = buildBriefing(evidence);
+  let evalReport: Promise<EvalReport> | undefined;
   const resources = new Map<string, Resource>([
     ['/', { type: 'text/html', body: renderCallPage(evidence, briefing), policy }],
     ['/app.js', { type: 'text/javascript', body: CALL_PAGE_SCRIPT }],
@@ -87,10 +89,15 @@ function routes(evidence: RunEvidence) {
       if (!localHost(req)) return rejectRequest(res, 403, 'Forbidden');
       const path = (req.url ?? '').split('?', 1)[0];
       const resource = resources.get(path);
-      if (!resource && path !== '/ask') return rejectRequest(res, 404, 'Not found');
-      const method = resource ? 'GET' : 'POST';
+      const isEval = path === '/eval';
+      if (!resource && !isEval && path !== '/ask') return rejectRequest(res, 404, 'Not found');
+      const method = path === '/ask' ? 'POST' : 'GET';
       if (req.method !== method) return rejectRequest(res, 405, 'Method not allowed');
       if (resource) return send(res, 200, resource);
+      if (isEval) {
+        evalReport ??= runMorningCallEval(evidence);
+        return send(res, 200, json(await evalReport));
+      }
       await ask(req, res, evidence);
     } catch {
       rejectRequest(res, 500, 'Internal error');
