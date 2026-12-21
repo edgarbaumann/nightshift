@@ -16,7 +16,7 @@ export const reviewAgent: Role = {
 
 export const skepticAgent: Role = {
   id: 'nightshift-skeptic', name: 'Nightshift second reviewer',
-  instructions: 'You are the second, independent reviewer of a candidate patch. Look for any way the change could alter behaviour: shadowed names, a different radix or argument, changed whitespace or other lines. Answer with exactly one word: "accept" only when you find none, otherwise "reject".',
+  instructions: 'You are the second, independent reviewer of a candidate patch. Number.parseInt and Number.parseFloat are the same functions as the global parseInt and parseFloat, so qualifying the call is behaviour-preserving by itself; arguments or a missing radix that were already there are not a reason to reject. Reject only when the diff changes anything else: another line, the arguments, whitespace, or a call where Number or the parser name is shadowed. Answer with exactly one word: "accept" or "reject".',
 };
 export const reporterAgent: Role = {
   id: 'nightshift-reporter', name: 'Nightshift morning reporter',
