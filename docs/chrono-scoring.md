@@ -49,7 +49,9 @@ caffeinate -i /bin/bash scripts/night.sh --id chrono-scoring --chrono-azure
 /bin/bash scripts/night.sh --id chrono-scoring --chrono-azure
 ```
 
-Tasks run serially. The final two cannot start before minute 360. While waiting, the process writes five-minute heartbeats and 15-minute idle observations; these are not counted as repair work. The runner stops starting tasks when less than 25 minutes remain. The saved start and deadline survive process restart. If the process stops, inspect the report and restart with the **same ID** to recover completed work. An ambiguous Azure repair or an open reservation stops recovery rather than risking duplicate charges.
+Tasks run serially. Early tasks are spread evenly over the first 360 minutes; the final two cannot start before minute 360. While waiting, the process writes five-minute heartbeats and 15-minute idle observations; these are not counted as repair work. The runner stops starting tasks when less than 25 minutes remain. The saved start and deadline survive process restart. If the process stops, inspect the report and restart with the **same ID** to recover completed work. A repair interrupted inside Tirion is never replayed: that task is recorded as failed and the shift continues. Open reservations from an interrupted request are booked as spent before the shift resumes, so the ceiling still holds.
+
+Each task uses four Omega roles: a triage agent decides whether the finding is safe to repair, Tirion repairs it as an Omega subagent, and two independent reviewer agents must both accept the tested diff. A rejection is recorded as a failed task with the rejecting agent. After the shift closes, a reporter agent writes `morning-summary.json` from the saved facts. All agents call the same budgeted Azure deployment as Tirion.
 
 ```sh
 npm run nightshift -- report --id chrono-scoring

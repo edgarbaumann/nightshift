@@ -16,11 +16,11 @@ const queue = { project: 'edgarbaumann_nightshift-chrono', branch: 'master', fin
 
 test('queue rejects unconfirmed, duplicate and unaffordable findings before scheduling', () => {
   expect(planChronoQueue(queue)).toMatchObject({ lateFrom: 1 });
-  expect(chronoMaxTaskCents).toBe(30);
+  expect(chronoMaxTaskCents).toBe(66);
   expect(() => planChronoQueue({ ...queue, findings: findings.slice(0, 2) })).toThrow('at least three');
   expect(() => planChronoQueue({ ...queue, findings: [{ ...findings[0], status: 'FIXED' }, ...findings.slice(1)] })).toThrow('open S7773');
   expect(() => planChronoQueue({ ...queue, findings: [...findings, { ...findings[0], id: 'alternate' }] })).toThrow('distinct locations');
-  expect(() => planChronoQueue({ ...queue, findings: Array.from({ length: 7 }, (_, index) => ({ ...findings[0], id: `next-${index}`, line: index + 10 })) })).toThrow('budget');
+  expect(() => planChronoQueue({ ...queue, findings: Array.from({ length: 54 }, (_, index) => ({ ...findings[0], id: `next-${index}`, line: index + 10 })) })).toThrow('budget');
 });
 
 test('eligibility requires a call to the global parser and a global Number receiver', () => {
@@ -71,5 +71,33 @@ test('450-minute scoring shift resumes after early work and releases two real ta
     expect(state.events.at(-1)).toMatchObject({ kind: 'closed', at: opened + 450 * minute,
       budget: { limitCents: 200, spentCents: 3, reservedCents: 0, requests: 3 } });
     expect(morningReport(id)).toContain('0.03 USD verrechnet');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('large scoring queue spreads early work over six hours and continues after a failed task', async () => {
+  const id = `paced-${randomUUID()}`;
+  const dir = caseDir(id);
+  const many = Array.from({ length: 12 }, (_, index) => ({ ...findings[0], id: `paced-${index}`, line: index + 10 }));
+  const plan = planChronoQueue({ ...queue, findings: many });
+  const opened = Date.UTC(2026, 11, 20);
+  let now = opened;
+  const order: Array<[string, number]> = [];
+  try {
+    await runShift(id, {
+      plan, budget: () => ({ limitCents: 1500, reservedCents: 0, spentCents: 0, requests: 0 }),
+      clock: { now: () => now, wait: async (ms: number) => { now += ms; } },
+      work: async (_dir: string, task: string) => {
+        order.push([task, now]);
+        now += minute;
+        if (task === 'paced-3') throw Error('candidate rejected');
+      },
+    });
+    expect(order.map(([task]) => task)).toEqual(many.map(task => task.id));
+    expect(order.slice(0, 10).map(([, at]) => at - opened)).toEqual(Array.from({ length: 10 }, (_, index) => index * 36 * minute));
+    expect(order[10][1]).toBe(opened + 360 * minute);
+    const state = readShift(id)!;
+    expect(state.events.filter(event => event.kind === 'task-failed').map(event => event.task)).toEqual(['paced-3']);
+    expect(state.events.filter(event => event.kind === 'task-completed')).toHaveLength(11);
+    expect(state.events.at(-1)).toMatchObject({ kind: 'closed', at: opened + 450 * minute });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

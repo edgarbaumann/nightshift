@@ -22,7 +22,7 @@ test('live Azure transport refuses missing local configuration', () => {
 
 test.each([
   { name: 'the Tirion child completes normally after four requests', count: 4 },
-  { name: 'the proxy accepts five requests and rejects the sixth', count: 5 },
+  { name: 'the proxy accepts eight requests and rejects the ninth', count: 8 },
 ])('Azure transport: $name', async ({ count }) => {
   const dir = mkdtempSync(join(tmpdir(), 'nightshift-live-transport-'));
   const adapter = new LocalAzureAdapter(join(dir, 'budget.json'));
@@ -63,7 +63,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const arg = (flag) => process.argv[process.argv.indexOf(flag) + 1];
 (async () => {
-  assert.equal(arg('--max-model-requests'), '5');
+  assert.equal(arg('--max-model-requests'), '8');
   const settings = fs.readFileSync(process.env.TIRION_HOME + '/config/user-settings.toml', 'utf8');
   const url = settings.match(/base_url = "([^"]+)"/)[1];
   for (let i = 0; i < 4; i++) {

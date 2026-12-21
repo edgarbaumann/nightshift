@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { expect, test } from 'vitest';
+import { save } from '../src/state.js';
 import { chronoModel, LocalAzureAdapter, maxReservationUsd, startAzureReplacement } from '../src/azure-local.js';
 
 test('reserves the maximum before the simulated Azure request and reconciles its proof', async () => {
@@ -97,5 +98,17 @@ test('stops when Azure omits consumption proof', async () => {
     const adapter = new LocalAzureAdapter(join(dir, 'budget.json'));
     await expect(adapter.request('simulated', 0.25, async () => ({ content: 'no usage', priceUsd: 0.01 })))
       .rejects.toThrow('consumption proof');
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('interrupted reservations are settled as spent so a restarted shift can continue', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'settle-'));
+  const path = join(dir, 'azure-budget.json');
+  try {
+    save(path, { limitCents: 200, reservedCents: 6, spentCents: 3, requests: 3 });
+    const adapter = new LocalAzureAdapter(path);
+    expect(await adapter.settleAbandoned()).toBe(6);
+    expect(adapter.snapshot()).toEqual({ limitCents: 200, reservedCents: 0, spentCents: 9, requests: 3 });
+    expect(await adapter.settleAbandoned()).toBe(0);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

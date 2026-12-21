@@ -10,10 +10,10 @@ export type { ReportOptions, TimelineInput } from './prepare.js';
 const CSS = `
 :root {
   color-scheme: light dark;
-  --bg: #ffffff; --fg: #1a1a1a; --muted: #4d4d4d; --line: #c8c8c8; --accent: #0b57d0;
+  --bg: #ffffff; --fg: #1a1a1a; --muted: #4d4d4d; --line: #c8c8c8; --accent: #0b57d0; --restart-bg: #eef3fd;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #121212; --fg: #eeeeee; --muted: #b3b3b3; --line: #444444; --accent: #8ab4f8; }
+  :root { --bg: #121212; --fg: #eeeeee; --muted: #b3b3b3; --line: #444444; --accent: #8ab4f8; --restart-bg: #1e2a3d; }
 }
 body { background: var(--bg); color: var(--fg); font: 1rem/1.5 system-ui, sans-serif; margin: 0; }
 main { max-width: 40rem; margin: 0 auto; padding: 1rem; overflow-wrap: break-word; }
@@ -28,6 +28,8 @@ a { color: var(--accent); }
 .hint { color: var(--muted); margin: 0.5rem 0; }
 ul, ol { padding-left: 1.25rem; margin: 0; }
 li { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+.restart { border-left: 4px solid var(--accent); padding-left: 0.5rem; background: var(--restart-bg); }
+.quiet { list-style: none; margin-left: -1.25rem; padding: 0.25rem 0.5rem; border: 1px dashed var(--line); color: var(--muted); }
 li:target { outline: 3px solid var(--accent); outline-offset: 2px; }
 code { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
 dl { display: grid; grid-template-columns: 10rem 1fr; gap: 0.25rem 1rem; margin: 0; }
@@ -92,7 +94,8 @@ function renderNotices(notices: string[]): string[] {
   ];
 }
 
-function renderEventItem(event: PreparedEvent, id: string): string {
+/** The explicit value keeps numbering at the event position even when separators sit in the list. */
+function renderEventItem(event: PreparedEvent, id: string, position: number): string {
   const parts = [`ID: ${escapeHtml(event.displayId)}`, `<strong>${event.outcome}</strong>`, ...event.details.map(escapeHtml)];
   if (event.evidence) {
     const { href, text } = event.evidence;
@@ -101,15 +104,32 @@ function renderEventItem(event: PreparedEvent, id: string): string {
       : `<code>${escapeHtml(text)}</code>`);
   }
   if (event.revision) parts.push(`commit <code>${event.revision}</code>`);
-  return `<li id="${id}">${parts.join('; ')}</li>`;
+  if (event.restart) {
+    return `<li id="${id}" value="${position}" class="restart"><span aria-hidden="true">↻</span> Process restart · ${parts.join('; ')}</li>`;
+  }
+  return `<li id="${id}" value="${position}">${parts.join('; ')}</li>`;
 }
 
-function renderTimeline({ events, unreadable }: PreparedReport, anchors: string[]): string {
+/** A separator is not an event: no ID, no anchor. */
+function renderQuiet(text: string): string {
+  return `<li class="quiet">${escapeHtml(text)}</li>`;
+}
+
+function renderEventItems(events: PreparedEvent[], separators: Map<number, string>, anchors: string[]): string[] {
+  return events.flatMap((event, index) => {
+    const item = renderEventItem(event, anchors[index], index + 1);
+    const quiet = separators.get(index);
+    return quiet === undefined ? [item] : [renderQuiet(quiet), item];
+  });
+}
+
+function renderTimeline(report: PreparedReport, anchors: string[]): string {
+  const { events, unreadable } = report;
   const notice = unreadable ? `<p>${unreadable}</p>\n` : '';
   if (events === null) return renderSection('timeline', 'Timeline', `${notice}<p>${UNKNOWN}</p>`);
   const list = events.length === 0
     ? `<p>${NO_EVENTS}</p>`
-    : `<ol>\n${events.map((event, index) => renderEventItem(event, anchors[index])).join('\n')}\n</ol>`;
+    : `<ol>\n${renderEventItems(events, report.separators, anchors).join('\n')}\n</ol>`;
   return renderSection('timeline', 'Timeline', `${notice}${list}`);
 }
 

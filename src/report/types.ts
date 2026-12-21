@@ -64,6 +64,15 @@ export interface ReportNextAction {
   event_id: string;
 }
 
+/** Optional backend summary of the waiting period; heartbeats are recorded outside events.jsonl. */
+export interface ReportWaiting {
+  from: string;
+  to: string;
+  heartbeats: number;
+  idle_observations: number;
+  longest_silence_ms: number;
+}
+
 /**
  * runs/<shift_id>/summary.json. Every count is a number or null (unknown).
  * The contract leaves open whether the backend writes the Tirion actions,
@@ -89,4 +98,5 @@ export interface ReportSummary {
   failures: ReportFailure[] | null;
   cost_usd: ReportCost | null;
   next_action: ReportNextAction | null;
+  waiting?: ReportWaiting | null;
 }

@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { lstatSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { cleanEnv, runChronoProcess } from './m2-process.js';
 import { LocalAzureAdapter, startAzureReplacement } from './azure-local.js';
 import { startChronoForwarder } from './chrono-forwarder.js';
 import { hostTool } from './host-tools.js';
+import { askAgent, reviewAgent, reviewInput, skepticAgent, triageAgent, triageInput } from './omega-agents.js';
 import { save } from './state.js';
 import type { Worker } from './workflow.js';
 
@@ -67,9 +68,29 @@ export class ChronoWorker implements Worker {
     });
   }
   async prepare() {
-    this.git(this.dir, 'clone', '--no-local', '--no-tags', '--revision', this.finding.base, '--', this.source, this.repo);
+    if (!existsSync(join(this.repo, '.git'))) this.git(this.dir, 'clone', '--no-local', '--no-tags', '--revision', this.finding.base, '--', this.source, this.repo);
     if (this.git(this.repo, 'rev-parse', 'HEAD').trim() !== this.finding.base) throw Error('Wrong Chrono basis');
+    if (this.liveTransport && this.finding !== singleChronoFinding) {
+      const lines = this.git(this.repo, 'show', `${this.finding.base}:${this.finding.file}`).split('\n');
+      const snippet = lines.slice(Math.max(0, this.finding.line - 8), this.finding.line + 4).join('\n');
+      if (await this.consult(triageAgent, triageInput(this.finding, snippet), ['repair', 'skip']) !== 'repair') throw Error('Triage agent skipped the finding');
+    }
     return this.finding.base;
+  }
+  get review() {
+    return this.liveTransport ? async (revision: string) => {
+      const input = reviewInput(this.finding, this.git(this.repo, 'show', '--format=', revision), `passed:${revision}`);
+      for (const role of [reviewAgent, skepticAgent]) {
+        if (await this.consult(role, input, ['accept', 'reject']) !== 'accept') return `reject:${role.id}`;
+      }
+      return 'accept';
+    } : undefined;
+  }
+  private async consult(role: typeof triageAgent, input: string, allowed: readonly string[]) {
+    const adapter = new LocalAzureAdapter(this.budgetPath ?? join(this.dir, 'azure-budget.json'));
+    const forwarder = await this.liveTransport!(adapter);
+    try { return await askAgent({ url: `${forwarder.url}/openai/v1`, token: forwarder.token }, role, input, allowed); }
+    finally { await forwarder.close(); }
   }
   private approve(original: string, candidate: string, status: string) {
     if (this.finding === singleChronoFinding) return approveChrono(original, candidate, status);
@@ -89,7 +110,7 @@ export class ChronoWorker implements Worker {
       else if (adapter && replacement) forwarder = await startChronoForwarder(adapter, replacement.url, 'local-replacement-key');
       const change = edit ? `Qualify the global ${parser} at column ${this.finding.column} as Number.${parser}.` : 'Replace parseInt(text) with Number.parseInt(text).';
       await runChronoProcess(attempt, this.repo,
-        `Only repair Sonar finding ${id} (typescript:S7773) at ${file}:${line} on ${base}. Verify global name binding. ${change} Do not alter anything else; do not run tests, commit, or contact GitHub.`, this.executable, forwarder?.url, forwarder?.token,
+        `Only repair Sonar finding ${id} (typescript:S7773) at ${file}:${line} on ${base}. Verify global name binding. ${change} Do not alter anything else; do not run tests, commit, or contact GitHub. Use only the file read, search and edit tools; never use the shell, not even for git status.`, this.executable, forwarder?.url, forwarder?.token,
         this.liveTransport ? 'azure' : 'local');
       if (replacement && (replacement.requests() !== 3 || forwarder?.requests() !== 3)) throw Error('Chrono repair did not make exactly three adapter requests');
       if (this.liveTransport && (!forwarder?.requests() || adapter?.snapshot().reservedCents !== 0)) throw Error('Chrono repair has no settled Azure usage');

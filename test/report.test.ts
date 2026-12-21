@@ -477,7 +477,7 @@ describe('timeline', () => {
     expect(section.match(/<li /g)).toHaveLength(2);
     expect(section.indexOf('id="event-b"')).toBeLessThan(section.indexOf('id="event-a"'));
     expect(section).toContain(
-      '<li id="event-b">ID: b; <strong>Finished</strong>; 2026-01-01 00:00 UTC; task task-1; step 2 of 7 · fix; attempt a1</li>',
+      '<li id="event-b" value="1">ID: b; <strong>Finished</strong>; 2026-01-01 00:00 UTC; task task-1; step 2 of 7 · fix; attempt a1</li>',
     );
     expect(section).toContain('<strong>Failed</strong>');
     expect(section).toContain('attempt a2');
@@ -536,8 +536,11 @@ describe('timeline', () => {
       ]),
     );
     const items = section.split('\n').filter((line) => line.startsWith('<li'));
-    expect(items[0]).toContain('Process restarted; previous Omega run omega-0');
-    expect(items[1]).toContain('Process restarted');
+    expect(items[0]).toContain('Process restart · ID: r1;');
+    expect(items[0]).toContain('; previous Omega run omega-0');
+    expect(items[0]).not.toContain('Process restarted');
+    expect(items[1]).toContain('Process restart · ID: r2;');
+    expect(items[1]).not.toContain('Process restarted');
     expect(items[1]).not.toContain('previous Omega run');
     expect(items[2]).not.toContain('Process restarted');
     expect(items[2]).not.toContain('previous Omega run');
@@ -550,7 +553,7 @@ describe('timeline', () => {
       makeEvent({ event_id: undefined, revision: 'g'.repeat(40) }),
       makeEvent({ event_id: '', revision: revision.slice(1) }),
     ]));
-    expect(section).toContain('id="event-_a_b_">ID: &lt;a&amp;b&gt;; <strong>Finished</strong>');
+    expect(section).toContain('id="event-_a_b_" value="1">ID: &lt;a&amp;b&gt;; <strong>Finished</strong>');
     expect(section).toContain(`<code>diff.patch</code>; commit <code>${revision}</code></li>`);
     expect(section.match(/commit /g)).toHaveLength(1);
     expect(section.match(/ID: unknown;/g)).toHaveLength(2);
@@ -639,7 +642,7 @@ describe('shift evidence', () => {
     expect(html).not.toMatch(/EXAMPLE-drill|drill\.patch|Process restarted/);
     expect(html).toContain('<dt>Restarts</dt><dd>0</dd>');
     expect(html).toContain('<p>Review (<a href="#event-check">event check</a>)</p>');
-    expect(html).toMatch(/<li id="event-check">[^\n]*EXAMPLE-night-task.*<\/li>\n<li id="event-last">/);
+    expect(html).toMatch(/<li id="event-check" value="1">[^\n]*EXAMPLE-night-task.*<\/li>\n<li id="event-last" value="2">/);
     expect(html).toContain('Report input');
     expect(html).toContain('Excluded 1 event');
     expect(html).toContain('2 event lines could not be read.');
@@ -651,9 +654,9 @@ describe('shift evidence', () => {
     const html = renderWith([legacy, padded, check], 0, night);
     expect(html).not.toContain('Excluded');
     expect(html).toContain('href="#event-check"');
-    expect(html).toMatch(/<li id="event-check">[^\n]*unidentified/);
-    expect(html).toMatch(/<li id="event-check-1">[^\n]*padded/);
-    expect(html).toMatch(/<li id="event-check-2">[^\n]*EXAMPLE-night-task/);
+    expect(html).toMatch(/<li id="event-check" value="1">[^\n]*unidentified/);
+    expect(html).toMatch(/<li id="event-check-1" value="2">[^\n]*padded/);
+    expect(html).toMatch(/<li id="event-check-2" value="3">[^\n]*EXAMPLE-night-task/);
   });
 
   it('does not use legacy evidence when all identified events conflict', () => {
@@ -675,7 +678,9 @@ describe('shift evidence', () => {
     const legacy = makeEvent({ ...check, shift_id: '', event_id: 'partial' });
     for (const summary of [night, makeSummary({ shift_id: '' })]) {
       const html = renderWith([restart, legacy], 0, summary);
-      expect(html).toContain('Process restarted; previous Omega run old');
+      expect(html).toContain('Process restart · ID: check;');
+      expect(html).toContain('; previous Omega run old');
+      expect(html).not.toContain('Process restarted');
       expect(html).toContain('id="event-partial"');
       expect(html).not.toContain('Report input');
     }

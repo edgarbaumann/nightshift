@@ -4,9 +4,11 @@ import { basename, isAbsolute, join } from 'node:path';
 import { chronoBase, chronoDockerImage, chronoDockerVolume, ChronoWorker, singleChronoFinding, type ChronoFinding } from './chrono.js';
 import { readChronoAzureSettings, startLiveChronoAzure } from './chrono-forwarder.js';
 import { LocalAzureAdapter } from './azure-local.js';
-import { checkChronoQueue, chronoLimitCents, chronoMaxTaskCents, planChronoQueue } from './chrono-queue.js';
+import { checkChronoQueue, chronoLimitCents, chronoMaxTaskCents, chronoRequestCents, planChronoQueue } from './chrono-queue.js';
+import { askAgent, reporterAgent } from './omega-agents.js';
+import { morningReport } from './shift-report.js';
 import { hostTool } from './host-tools.js';
-import { caseDir, itemDir, load, outcome } from './state.js';
+import { caseDir, itemDir, load, outcome, save } from './state.js';
 import { readShift, runShift, type Clock, type ShiftPlan } from './shift.js';
 import { runItem } from './workflow.js';
 
@@ -37,19 +39,18 @@ export function preflightChronoShift(id: string, executable?: string) {
   const plan = prior?.plan ?? planChronoQueue(load(path!));
   if (plan.mode !== 'chrono-azure' || plan.lateFrom === undefined) throw Error('Use a new shift ID for the scoring queue');
   checkChronoQueue(plan);
-  const done = new Set(prior?.events.filter(event => event.kind === 'task-completed').map(event => event.task));
+  const done = new Set(prior?.events.filter(event => event.kind === 'task-completed' || event.kind === 'task-failed').map(event => event.task));
   const pending = plan.tasks.filter(task => !done.has(task.id));
   const budgetPath = join(dir, 'azure-budget.json');
   const budget = existsSync(budgetPath) ? new LocalAzureAdapter(budgetPath).snapshot() : null;
-  if (budget?.reservedCents) throw Error('Open Azure reservations require review; refusing to resume');
-  let worstCents = 0;
+  let worstCents = existsSync(join(dir, 'morning-summary.json')) ? 0 : chronoRequestCents;
   for (const task of pending) {
     const item = itemDir(dir, task.id);
     if (outcome(item, 'fix') !== undefined) continue; // Workflow can reuse a durable fix without paying for it again.
-    if (existsSync(join(item, 'repair-process'))) throw Error(`Ambiguous repair for ${task.id}; refusing to replay model requests`);
+    if (existsSync(join(item, 'repair-process'))) continue;
     worstCents += chronoMaxTaskCents;
   }
-  if ((budget?.spentCents ?? 0) + worstCents > chronoLimitCents) throw Error('Remaining queue does not fit the shared Azure budget');
+  if ((budget?.spentCents ?? 0) + (budget?.reservedCents ?? 0) + worstCents > chronoLimitCents) throw Error('Remaining queue does not fit the shared Azure budget');
   for (const [kind, name] of [['image', chronoDockerImage], ['volume', chronoDockerVolume]]) {
     execFileSync(docker, [kind, 'inspect', name], { stdio: 'ignore', timeout: 15_000 });
   }
@@ -62,11 +63,24 @@ export async function runChronoShift(id: string, {
   requireTirion(executable);
   const budgetPath = join(caseDir(id), 'azure-budget.json');
   const plan = mode === 'chrono-azure' ? preflightChronoShift(id, executable).plan : { mode, tasks: chronoShiftFindings };
+  if (mode === 'chrono-azure' && !existsSync(budgetPath)) save(budgetPath, { limitCents: chronoLimitCents, reservedCents: 0, spentCents: 0, requests: 0 });
   const budget = mode === 'chrono-azure' ? new LocalAzureAdapter(budgetPath) : undefined;
+  const settled = await budget?.settleAbandoned();
+  if (settled) console.error(`settled ${settled} cents of interrupted Azure reservations as spent`);
   await runShift(id, {
     clock, minutes, plan, budget: budget && (() => budget.snapshot()),
     work: (dir, task) => runItem(dir, task, new ChronoWorker(dir, executable,
       mode === 'chrono-local' ? undefined : startLiveChronoAzure,
       plan.tasks.find(finding => finding.id === task)!, budgetPath, mode === 'chrono-local')),
   });
+  const summary = join(caseDir(id), 'morning-summary.json');
+  if (budget && !existsSync(summary) && readShift(id)?.events.at(-1)?.kind === 'closed') {
+    const forwarder = await startLiveChronoAzure(budget);
+    try {
+      const text = await askAgent({ url: `${forwarder.url}/openai/v1`, token: forwarder.token }, reporterAgent, morningReport(id), []);
+      save(summary, { agent: reporterAgent.id, text });
+    } catch (error) {
+      console.error(`morning reporter failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally { await forwarder.close(); }
+  }
 }

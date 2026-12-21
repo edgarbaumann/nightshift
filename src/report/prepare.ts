@@ -1,6 +1,8 @@
 import {
-  UNKNOWN, formatCount, formatDuration, formatInstant, formatStep, formatTimestamp, formatUsd, parseTimestamp,
+  MS_PER_MINUTE, UNKNOWN, formatClock, formatCount, formatDuration, formatInstant, formatStep, formatTimestamp, formatUsd,
+  isCount, parseTimestamp,
 } from './format.js';
+import { isRecord } from './parse.js';
 import type { ReportEvent, ReportSummary } from './types.js';
 import type { ParsedEvents } from './parse.js';
 
@@ -104,10 +106,8 @@ function prepareEvent(event: ReportEvent) {
   const restart = event.process_change === true
     ? { previous: textOrUnknown(previous), current: textOrUnknown(event.omega_run_id) }
     : null;
-  if (restart) {
-    details.push('Process restarted');
-    if (typeof previous === 'string' && previous !== '') details.push(`previous Omega run ${previous}`);
-  }
+  // The renderers lead a restart entry with "Process restart ·", so no detail repeats it.
+  if (restart && typeof previous === 'string' && previous !== '') details.push(`previous Omega run ${previous}`);
   return {
     id: event.event_id,
     displayId: textOrUnknown(event.event_id),
@@ -225,6 +225,92 @@ export function statements(
   };
 }
 
+const QUIET_MIN_MS = 15 * MS_PER_MINUTE;
+const WAITING_NOTE = ' · heartbeats recorded in this period (see Waiting)';
+
+/** A stretch without exported events; `between` is true when events bound both ends. */
+interface Quiet {
+  from: number;
+  to: number;
+  between: boolean;
+}
+
+interface Waiting {
+  from: number;
+  to: number;
+  heartbeats: number;
+  idleObservations: number;
+  longestSilenceMs: number;
+}
+
+/** Only a complete, consistent waiting summary is shown; anything else is unknown. */
+function parseWaiting(value: unknown): Waiting | null {
+  if (!isRecord(value)) return null;
+  const from = parseTimestamp(value.from)?.getTime();
+  const to = parseTimestamp(value.to)?.getTime();
+  const { heartbeats, idle_observations: idleObservations, longest_silence_ms: longestSilenceMs } = value;
+  if (from === undefined || to === undefined || from > to) return null;
+  if (!isCount(heartbeats) || !isCount(idleObservations) || !isCount(longestSilenceMs)) return null;
+  return { from, to, heartbeats, idleObservations, longestSilenceMs };
+}
+
+function formatSilence(ms: number): string {
+  return ms < 60 * MS_PER_MINUTE ? `${Math.floor(ms / MS_PER_MINUTE)} min` : formatDuration(ms);
+}
+
+function waitingRow(waiting: Waiting | null): string {
+  if (waiting === null) return UNKNOWN;
+  const window = `${formatClock(new Date(waiting.from))}–${formatClock(new Date(waiting.to))} UTC`;
+  return `${window} · ${waiting.heartbeats} heartbeats, ${waiting.idleObservations} idle observations`
+    + ` · longest silence ${formatSilence(waiting.longestSilenceMs)}`;
+}
+
+function quietRange({ from, to }: Quiet): string {
+  return `${formatClock(new Date(from))}–${formatClock(new Date(to))} UTC`;
+}
+
+/** Intervals of at least 15 minutes without an exported event, from sorted event times and the summary bounds. */
+function quietStretches(times: number[], summary: ReportSummary): Quiet[] {
+  const started = parseTimestamp(summary.started_at)?.getTime();
+  const ended = parseTimestamp(summary.ended_at)?.getTime();
+  const stretches: Quiet[] = [];
+  const add = (from: number, to: number, between: boolean) => {
+    if (to - from >= QUIET_MIN_MS) stretches.push({ from, to, between });
+  };
+  if (started !== undefined) add(started, times[0], false);
+  for (let i = 1; i < times.length; i++) add(times[i - 1], times[i], true);
+  if (ended !== undefined) add(times[times.length - 1], ended, false);
+  return stretches;
+}
+
+function quietRow(stretches: Quiet[] | null): string {
+  if (stretches === null) return UNKNOWN;
+  if (stretches.length === 0) return 'None over 15 min';
+  const longest = stretches.reduce((best, next) => (next.to - next.from > best.to - best.from ? next : best));
+  return `${stretches.length} over 15 min · longest ${formatDuration(longest.to - longest.from)} (${quietRange(longest)})`
+    + ' · no exported events in between';
+}
+
+/** Separator texts keyed by the index of the event they precede. */
+function quietSeparators(stamps: (number | null)[], stretches: Quiet[], waiting: Waiting | null) {
+  const separators = new Map<number, string>();
+  for (const stretch of stretches) {
+    if (!stretch.between) continue;
+    const inside = waiting !== null && waiting.from <= stretch.from && stretch.to <= waiting.to;
+    const text = `${formatDuration(stretch.to - stretch.from)} without exported events (${quietRange(stretch)})`;
+    separators.set(stamps.indexOf(stretch.to), inside ? text + WAITING_NOTE : text);
+  }
+  return separators;
+}
+
+function analyzeQuiet(events: ReportEvent[] | null, summary: ReportSummary, waiting: Waiting | null) {
+  const stamps = (events ?? []).map((event) => parseTimestamp(event.timestamp)?.getTime() ?? null);
+  const times = stamps.filter((stamp): stamp is number => stamp !== null).sort((a, b) => a - b);
+  const stretches = times.length === 0 ? null : quietStretches(times, summary);
+  const separators = stretches ? quietSeparators(stamps, stretches, waiting) : new Map<number, string>();
+  return { row: quietRow(stretches), separators };
+}
+
 export function copyNotices(options?: ReportOptions): string[] {
   return Array.isArray(options?.notices) ? Array.from(options.notices, String) : [];
 }
@@ -238,10 +324,14 @@ export function prepareReport(summary: ReportSummary, timeline: TimelineInput | 
   events?.forEach(({ id }, index) => {
     if (!first.has(id)) first.set(id, index);
   });
+  const waiting = parseWaiting(summary.waiting);
+  const quiet = analyzeQuiet(selected ?? null, summary, waiting);
   const times: Row[] = [
     ['Started', formatTimestamp(summary.started_at)],
     ['Ended', formatTimestamp(summary.ended_at)],
     ['Duration', formatDuration(summary.duration_ms)],
+    ['Quiet stretches', quiet.row],
+    ['Waiting', waitingRow(waiting)],
   ];
   const overview = events && summarizeEvents(events);
   const fixed = formatCount(summary.confirmed_fixed);
@@ -273,7 +363,7 @@ export function prepareReport(summary: ReportSummary, timeline: TimelineInput | 
     headline, overview,
     drillNote: summary.kind === 'drill' ? 'This is the separate crash drill, not a night-run crash.' : null,
     badge: label(KIND_BADGES, summary.kind, 'Kind unknown'),
-    times, categories, activity, cost, notices, events, first,
+    times, categories, activity, cost, notices, events, first, separators: quiet.separators,
     unreadable: unreadableLinesNotice(input?.unreadable),
   };
 }

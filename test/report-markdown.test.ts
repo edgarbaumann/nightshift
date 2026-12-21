@@ -78,14 +78,15 @@ describe('renderReportMarkdown', () => {
 
   it('aligns the summary with HTML and links statements to a real restart', () => {
     const md = renderReportMarkdown(summary, log(event));
-    const html = renderReportHtml(summary);
+    const html = renderReportHtml(summary, log(event));
     for (const [, label, value] of html.matchAll(/<dt>([^<]+)<\/dt><dd>([^<]+)<\/dd>/g)) {
       if (label !== 'First action') expect(md).toContain(`${label}: ${value}`);
     }
     for (const detail of ['night-1', 'Night run', 'Only “Confirmed fixed”', 'Review ([event check](#event-1))',
       'Failed test (event missing)', '08:01 UTC to 2026-02-01 08:02 UTC', 'First action: 2026-02-01 08:03 UTC',
       '### Event 1', '08:04 UTC', 'Needs a human', 'task tests', 'step 3 of 7 · test', 'attempt a2',
-      'Process restarted; previous Omega run old', '`runs/test.patch`', revision]) expect(md).toContain(detail);
+      'Process restart · ID: check;', '; previous Omega run old', '`runs/test.patch`', revision]) expect(md).toContain(detail);
+    expect(md).not.toContain('Process restarted');
     const recovery = 'last event before restart: unknown; reused after restart: 0';
     expect(md).toContain(recovery);
     expect(md.replace(recovery, '')).not.toMatch(/before|after|Report input/i);
