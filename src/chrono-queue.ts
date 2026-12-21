@@ -1,10 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import ts from 'typescript';
-import { chronoScoringLimitUsd, chronoAzureMaxRequests, chronoModel, maxReservationUsd } from './azure-local.js';
+import { chronoAgentRequests, chronoScoringLimitUsd, chronoAzureMaxRequests, chronoModel, maxReservationUsd } from './azure-local.js';
 import { chronoBase, chronoEdit, type ChronoFinding } from './chrono.js';
 import { validateShiftPlan, type ShiftPlan } from './shift.js';
 
-export const chronoMaxTaskCents = Math.round(maxReservationUsd(chronoModel) * 100) * chronoAzureMaxRequests;
+export const chronoRequestCents = Math.round(maxReservationUsd(chronoModel) * 100);
+export const chronoMaxTaskCents = chronoRequestCents * (chronoAzureMaxRequests + chronoAgentRequests);
 export const chronoLimitCents = Math.round(chronoScoringLimitUsd * 100);
 type SonarFinding = ChronoFinding & { rule: string; status: string };
 

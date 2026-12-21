@@ -130,6 +130,7 @@ test.each([false, true])('Azure probe CLI reports persisted evidence without cal
   const commits = ['1'.repeat(40), '2'.repeat(40), '3'.repeat(40)];
   const order: string[] = [];
   vi.spyOn(ChronoWorker.prototype, 'prepare').mockResolvedValue(chronoBase);
+  vi.spyOn(ChronoWorker.prototype, 'review', 'get').mockReturnValue(async () => 'accept');
   vi.spyOn(ChronoWorker.prototype, 'fix').mockImplementation(async function (this: ChronoWorker) {
     const index = order.length;
     const finding = chronoShiftFindings[index];
