@@ -101,6 +101,18 @@ describe('crossCheck', () => {
     expect(results.event_ids.text).toBe('Event IDs: E1, E2 appear more than once.');
   });
 
+  it('does not count the restart row of the exporter as a task start', () => {
+    // Shape written by the exporter (PR #16): one row per resume, step null, outcome started, process_change true.
+    const events = [
+      makeEvent('E1'),
+      makeEvent('E2', { task_id: 'task-2' }),
+      makeEvent('E3', { task_id: 'task-2', process_change: true, previous_omega_run_id: null, omega_run_id: '' }),
+    ];
+    const results = Object.fromEntries(crossCheck(night({ summary: makeSummary({ attempts: 2, restarts: 1 }), events })).map((result) => [result.check, result]));
+    expect(results.attempts).toMatchObject({ status: 'match', sources: ['summary.attempts', 'E1', 'E2'] });
+    expect(results.restarts).toMatchObject({ status: 'match', sources: ['summary.restarts', 'E3'] });
+  });
+
   it('accepts a duration that differs by at most one second', () => {
     expect(status(night({ summary: makeSummary({ duration_ms: 27_000_999 }) })).duration).toBe('match');
     expect(status(night({ summary: makeSummary({ duration_ms: 27_001_001 }) })).duration).toBe('mismatch');
