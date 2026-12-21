@@ -16,6 +16,14 @@ export async function runFixture([phase, mode, ...args], input, delay = setTimeo
   const result = fix ? get('--result-file') : args[1];
   if (!workspace || !result) throw Error('Missing fixture paths');
   if (fix && (get('--prompt') !== '-' || get('--timeout') !== '900' || !args.includes('--no-subagents') || args.some((arg) => arg.startsWith('--allow-network')))) throw Error('Unsafe fixture invocation');
+  if (fix && mode === 'chrono') {
+    const file = join(workspace, 'src/locales/ko/constants.ts');
+    const original = readFileSync(file, 'utf8');
+    if (!prompt.includes('AaKQY8sqKEsU7_AKKv5O') || original.split('return parseInt(text);').length !== 2) throw Error('Unexpected Chrono fixture');
+    writeFileSync(file, original.replace('return parseInt(text);', 'return Number.parseInt(text);'));
+    writeFileSync(result, JSON.stringify({ fixture: true, outcome: { status: 'completed' } }), { flag: 'wx', mode: 0o600 });
+    return;
+  }
   const file = join(workspace, 'fixture.mjs');
   const before = 'export const parse = (input) => parseInt(input, 10);\n';
   const after = 'export const parse = (input) => Number.parseInt(input, 10);\n';
