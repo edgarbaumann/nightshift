@@ -1,0 +1,44 @@
+{
+  "shift_id": "chrono-scoring",
+  "kind": "night",
+  "started_at": "2026-12-21T15:16:30.701Z",
+  "ended_at": "2026-12-21T22:46:30.708Z",
+  "duration_ms": 27000007,
+  "interventions": null,
+  "gaps": [],
+  "waiting": {
+    "from": "2026-12-21T15:21:30.801Z",
+    "to": "2026-12-21T22:46:13.842Z",
+    "heartbeats": 87,
+    "idle_observations": 5,
+    "longest_silence_ms": 300101
+  },
+  "first_tirion_action": null,
+  "last_tirion_action": null,
+  "attempts": 48,
+  "checks": 46,
+  "restarts": 0,
+  "proposed": 46,
+  "verified": 46,
+  "merged": 0,
+  "confirmed_fixed": 0,
+  "failures": [
+    {
+      "event_id": "E42",
+      "summary": "Task AaKQY8w7KEsU7_AKKv6u: Offline subprocess failed"
+    },
+    {
+      "event_id": "E332",
+      "summary": "Task AaKQY8rIKEsU7_AKKv43: Chrono diff is outside the allowlist"
+    }
+  ],
+  "cost_usd": {
+    "spent": 3.41,
+    "reserved_open": 0,
+    "budget": 35
+  },
+  "next_action": {
+    "text": "Die Schicht reparierte zahlreiche Locale- und Common-Parser sowie zugehörige Konstanten; Docker-Builds und Tests bestanden.  \n`IDMonthNameMiddleEndianParser.ts` und `NLSlashMonthFormatParser.ts` blieben offen und wurden nicht bestätigt.  \nBeide Aufgaben schlugen fehl; ein Grund ist nicht angegeben.  \nDie Kosten betrugen 3,40 USD für 340 Anfragen, ohne offene Reservierung; eine Veröffentlichung erfolgte nicht.  \nEin Mensch muss über die Fortsetzung oder Nacharbeit der beiden offenen Aufgaben entscheiden.",
+    "event_id": "E372"
+  }
+}

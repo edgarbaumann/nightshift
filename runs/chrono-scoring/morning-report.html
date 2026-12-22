@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Nightshift report chrono-scoring</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1a1a1a; --muted: #4d4d4d; --line: #c8c8c8; --accent: #0b57d0; --restart-bg: #eef3fd; --code-bg: #f3f4f6;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #121212; --fg: #eeeeee; --muted: #b3b3b3; --line: #444444; --accent: #8ab4f8; --restart-bg: #1e2a3d; --code-bg: #1e1e1e; }
+}
+body { background: var(--bg); color: var(--fg); font: 1rem/1.5 system-ui, sans-serif; margin: 0; }
+main { max-width: 40rem; margin: 0 auto; padding: 1rem; overflow-wrap: break-word; }
+section { border-top: 1px solid var(--line); padding: 1rem 0; }
+section:first-child { border-top: 0; }
+h1 { font-size: 1.75rem; line-height: 1.25; margin: 0 0 0.5rem; }
+h2 { font-size: 1.25rem; margin: 0 0 0.5rem; }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.shift-id { font-family: ui-monospace, monospace; margin: 0 0 0.75rem; word-break: break-all; overflow-wrap: anywhere; }
+.badge { display: inline-block; margin: 0 0 1.25rem; padding: 0.25rem 0.75rem; border: 2px solid var(--accent); border-radius: 0.25rem; font-weight: 600; }
+.hint { color: var(--muted); margin: 0.5rem 0; }
+ul, ol { padding-left: 1.25rem; margin: 0; }
+li { margin: 0 0 0.5rem; overflow-wrap: anywhere; }
+.restart { border-left: 4px solid var(--accent); padding-left: 0.5rem; background: var(--restart-bg); }
+.quiet { list-style: none; margin-left: -1.25rem; padding: 0.25rem 0.5rem; border: 1px dashed var(--line); color: var(--muted); }
+li:target { outline: 3px solid var(--accent); outline-offset: 2px; }
+code { font-family: ui-monospace, monospace; overflow-wrap: anywhere; }
+pre { margin: 0.5rem 0; padding: 0.5rem 0.75rem; background: var(--code-bg); border: 1px solid var(--line); border-radius: 0.25rem; overflow-x: auto; white-space: pre; }
+pre code { white-space: pre; overflow-wrap: normal; }
+dl { display: grid; grid-template-columns: 10rem 1fr; gap: 0.25rem 1rem; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+@media (max-width: 30rem) { dl { grid-template-columns: 1fr; } dd { margin-bottom: 0.5rem; } }
+</style>
+</head>
+<body>
+<main>
+<section aria-labelledby="report-title">
+<h1 id="report-title">Nightshift morning report</h1>
+<p class="shift-id">chrono-scoring</p>
+<p>Confirmed fixed: 0 · Failures: 2 · Process restarts: 0 · Needs a human: 0</p>
+<p class="badge">Night run</p>
+<h2 id="shift-heading">Shift</h2>
+<dl>
+<dt>Started</dt><dd>2026-12-21 15:16 UTC</dd>
+<dt>Ended</dt><dd>2026-12-21 22:46 UTC</dd>
+<dt>Duration</dt><dd>7 h 30 min</dd>
+<dt>Quiet stretches</dt><dd>1 over 15 min · longest 1 h 25 min (21:21–22:46 UTC) · no exported events in between</dd>
+<dt>Waiting</dt><dd>15:21–22:46 UTC · 87 heartbeats, 5 idle observations · longest silence 5 min</dd>
+</dl>
+</section>
+<section aria-labelledby="next-action">
+<h2 id="next-action">Next action</h2>
+<p>Die Schicht reparierte zahlreiche Locale- und Common-Parser sowie zugehörige Konstanten; Docker-Builds und Tests bestanden.  
+`IDMonthNameMiddleEndianParser.ts` und `NLSlashMonthFormatParser.ts` blieben offen und wurden nicht bestätigt.  
+Beide Aufgaben schlugen fehl; ein Grund ist nicht angegeben.  
+Die Kosten betrugen 3,40 USD für 340 Anfragen, ohne offene Reservierung; eine Veröffentlichung erfolgte nicht.  
+Ein Mensch muss über die Fortsetzung oder Nacharbeit der beiden offenen Aufgaben entscheiden. (<a href="#event-E372">event E372</a>)</p>
+</section>
+<section aria-labelledby="results">
+<h2 id="results">Results</h2>
+<dl>
+<dt>Proposed</dt><dd>46</dd>
+<dt>Verified</dt><dd>46</dd>
+<dt>Merged</dt><dd>0</dd>
+<dt>Confirmed fixed</dt><dd>0</dd>
+</dl>
+<p class="hint">Only “Confirmed fixed” counts as a maintenance success.</p>
+<dl>
+<dt>Attempts</dt><dd>48</dd>
+<dt>Checks</dt><dd>46</dd>
+<dt>Restarts</dt><dd>0</dd>
+<dt>Interventions</dt><dd>unknown</dd>
+</dl>
+</section>
+<section aria-labelledby="tasks">
+<h2 id="tasks">Tasks</h2>
+<ul>
+<li>Task AaKQY8sqKEsU7_AKKv5O; step 7 of 7 · finalize; Finished; gate: Blocked; revision: d41ea6e9ee13aa34d4069f51bfbddbf6640b28b8 (<a href="#event-E8">event E8</a>)</li>
+<li>Task AaKQY8soKEsU7_AKKv5K; step 7 of 7 · finalize; Finished; gate: Blocked; revision: fd84ef581d5b9f92bf117712707385ae564b577e (<a href="#event-E16">event E16</a>)</li>
+<li>Task AaKQY8zRKEsU7_AKKv7u; step 7 of 7 · finalize; Finished; gate: Blocked; revision: c179df879a43d7a1aa1981c66c6dfdb3e7c217e9 (<a href="#event-E24">event E24</a>)</li>
+<li>Task AaKQY8spKEsU7_AKKv5L; step 7 of 7 · finalize; Finished; gate: Blocked; revision: f7424917e67b5d86906466dda9b5cf64c4e61e4c (<a href="#event-E32">event E32</a>)</li>
+<li>Task AaKQY8spKEsU7_AKKv5M; step 7 of 7 · finalize; Finished; gate: Blocked; revision: f08d70ec24de8cff8a323ff5631e56dd7b2f94dc (<a href="#event-E40">event E40</a>)</li>
+<li>Task AaKQY8w7KEsU7_AKKv6u; unknown; Failed; gate: unknown; revision: unknown (<a href="#event-E42">event E42</a>)</li>
+<li>Task AaKQY8xXKEsU7_AKKv6z; step 7 of 7 · finalize; Finished; gate: Blocked; revision: d6e73558412d78b89301a50201b0af3f786d9742 (<a href="#event-E50">event E50</a>)</li>
+<li>Task AaKQY8xUKEsU7_AKKv6v; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 09518d545f3d0bd12a8cb632bfef6b2b6b14343e (<a href="#event-E58">event E58</a>)</li>
+<li>Task AaKQY8v6KEsU7_AKKv6j; step 7 of 7 · finalize; Finished; gate: Blocked; revision: eb0fdf686c7a60a1a5745fddab986d13ccd03eb4 (<a href="#event-E66">event E66</a>)</li>
+<li>Task AaKQY8tiKEsU7_AKKv5Y; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 9e253bc69082b8719c7c826264fc0fcf6d1a5032 (<a href="#event-E74">event E74</a>)</li>
+<li>Task AaKQY8t7KEsU7_AKKv5d; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 93ea419514e78f7d60c89502f7851a59ed6321f2 (<a href="#event-E82">event E82</a>)</li>
+<li>Task AaKQY8veKEsU7_AKKv6d; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 72ac4df533c9311b4fd361bf9b8c6c19475c84a9 (<a href="#event-E90">event E90</a>)</li>
+<li>Task AaKQY8uXKEsU7_AKKv5v; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 76b6d3a8ee9d65d6502a6d4f99cab80c8233fb20 (<a href="#event-E98">event E98</a>)</li>
+<li>Task AaKQY8tDKEsU7_AKKv5U; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 92c969c510da141931cd61578eddbfc9ab48f967 (<a href="#event-E106">event E106</a>)</li>
+<li>Task AaKQY8tBKEsU7_AKKv5S; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 780ce14d55a7fe4073a55b6f966a9050e91b9fff (<a href="#event-E114">event E114</a>)</li>
+<li>Task AaKQY8srKEsU7_AKKv5P; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 17f5d953d303888256d6cf7157e6d59795748ae4 (<a href="#event-E122">event E122</a>)</li>
+<li>Task AaKQY8w6KEsU7_AKKv6q; step 7 of 7 · finalize; Finished; gate: Blocked; revision: adcbae50cc7e41eb92eec45a647b6574dce3b95d (<a href="#event-E130">event E130</a>)</li>
+<li>Task AaKQY8w3KEsU7_AKKv6o; step 7 of 7 · finalize; Finished; gate: Blocked; revision: fc7e1fe1d6be0d5d0c4bb4d50809c1f1f7484d9d (<a href="#event-E138">event E138</a>)</li>
+<li>Task AaKQY8yfKEsU7_AKKv7I; step 7 of 7 · finalize; Finished; gate: Blocked; revision: d67a67dff9aa8ce0845fe9d7d6bdbc89bac59020 (<a href="#event-E146">event E146</a>)</li>
+<li>Task AaKQY8vbKEsU7_AKKv6R; step 7 of 7 · finalize; Finished; gate: Blocked; revision: d4048aee5e3892160b75d17f8b87b8372316194b (<a href="#event-E154">event E154</a>)</li>
+<li>Task AaKQY8uzKEsU7_AKKv5-; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 9e53afe71e015fe36be500b872748c3b3d8d1489 (<a href="#event-E162">event E162</a>)</li>
+<li>Task AaKQY8xwKEsU7_AKKv67; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 8d936c4557db81159a0763fedad20ffafb0ee3b4 (<a href="#event-E170">event E170</a>)</li>
+<li>Task AaKQY8yHKEsU7_AKKv6_; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 1479b8e073f020b4abd831d6e71231883c218e30 (<a href="#event-E178">event E178</a>)</li>
+<li>Task AaKQY8ydKEsU7_AKKv7C; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 36c8f98abd7422d3760bfa631ccfbb156074be79 (<a href="#event-E186">event E186</a>)</li>
+<li>Task AaKQY8zRKEsU7_AKKv7o; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 28ef45c2245b6da24522d746a28ed6bbe9588ca1 (<a href="#event-E194">event E194</a>)</li>
+<li>Task AaKQY8qsKEsU7_AKKv4q; step 7 of 7 · finalize; Finished; gate: Blocked; revision: fce1d145634ccb45425d0153f30c691a5ca0c6ae (<a href="#event-E202">event E202</a>)</li>
+<li>Task AaKQY8xbKEsU7_AKKv63; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 4bc9bb8a452de1e9559455d7e264607e944edd52 (<a href="#event-E210">event E210</a>)</li>
+<li>Task AaKQY8uSKEsU7_AKKv5j; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 53f673775987495903a8a77952cbc2074173b544 (<a href="#event-E218">event E218</a>)</li>
+<li>Task AaKQY8tjKEsU7_AKKv5b; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 95e1f706208a20299371d96f13101faebdd851d6 (<a href="#event-E226">event E226</a>)</li>
+<li>Task AaKQY8oPKEsU7_AKKv4g; step 7 of 7 · finalize; Finished; gate: Blocked; revision: f5cc7af267e4af77cee8ef9b85b0cd36fc6be8c9 (<a href="#event-E234">event E234</a>)</li>
+<li>Task AaKQY8zKKEsU7_AKKv7X; step 7 of 7 · finalize; Finished; gate: Blocked; revision: cae6b74bd1bdb12d85d686d49da8f3ddbd7ffedc (<a href="#event-E242">event E242</a>)</li>
+<li>Task AaKQY8y1KEsU7_AKKv7R; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 39c6d08783d6a0e92536b29b3b8aef944c9dc26c (<a href="#event-E250">event E250</a>)</li>
+<li>Task AaKQY8vfKEsU7_AKKv6g; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 029203eebb4fe7cd153292076939db5cb33aa870 (<a href="#event-E258">event E258</a>)</li>
+<li>Task AaKQY8vcKEsU7_AKKv6X; step 7 of 7 · finalize; Finished; gate: Blocked; revision: a7d3241348665efe0d78624d76869569389fc7f2 (<a href="#event-E266">event E266</a>)</li>
+<li>Task AaKQY8vFKEsU7_AKKv6I; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 5f2a79db8103fcded8f38655a1af594583dad4c8 (<a href="#event-E274">event E274</a>)</li>
+<li>Task AaKQY8vEKEsU7_AKKv6H; step 7 of 7 · finalize; Finished; gate: Blocked; revision: f1ea69e6eb553f013b10454fa988fd9af76ea9ea (<a href="#event-E282">event E282</a>)</li>
+<li>Task AaKQY8uXKEsU7_AKKv5y; step 7 of 7 · finalize; Finished; gate: Blocked; revision: f6b08a4aeb0ec3d1063a2caa8d40c0332b8de9eb (<a href="#event-E290">event E290</a>)</li>
+<li>Task AaKQY8vDKEsU7_AKKv6E; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 1407897b958642ad5f450c86d8b2f9839f683f7b (<a href="#event-E298">event E298</a>)</li>
+<li>Task AaKQY8rhKEsU7_AKKv46; step 7 of 7 · finalize; Finished; gate: Blocked; revision: d235499cf82099813ea324665c5691f55914171a (<a href="#event-E306">event E306</a>)</li>
+<li>Task AaKQY8zQKEsU7_AKKv7d; step 7 of 7 · finalize; Finished; gate: Blocked; revision: e02fee12870b8629487000006d858d360e2bfd5e (<a href="#event-E314">event E314</a>)</li>
+<li>Task AaKQY8qvKEsU7_AKKv4z; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 592707e618f1d927afb342b804458fb4f70442b6 (<a href="#event-E322">event E322</a>)</li>
+<li>Task AaKQY8zNKEsU7_AKKv7c; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 884f9ef742d55346357592640bf82c38952a5d8c (<a href="#event-E330">event E330</a>)</li>
+<li>Task AaKQY8rIKEsU7_AKKv43; unknown; Failed; gate: unknown; revision: unknown (<a href="#event-E332">event E332</a>)</li>
+<li>Task AaKQY8uVKEsU7_AKKv5s; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 541cc438f898169f3b99d3902d46df877bdd314c (<a href="#event-E340">event E340</a>)</li>
+<li>Task AaKQY8uUKEsU7_AKKv5p; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 2634f89ed79d92b2642fc8dbba022ab45da8817e (<a href="#event-E348">event E348</a>)</li>
+<li>Task AaKQY8yyKEsU7_AKKv7O; step 7 of 7 · finalize; Finished; gate: Blocked; revision: d25310c0f0a9924c04f62c11e50c605173dccbd6 (<a href="#event-E356">event E356</a>)</li>
+<li>Task AaKQY8w7KEsU7_AKKv6t; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 83ad7b8aaf7caf2b48c5a5ec7aef64955ca6f7f2 (<a href="#event-E364">event E364</a>)</li>
+<li>Task AaKQY8xXKEsU7_AKKv6y; step 7 of 7 · finalize; Finished; gate: Blocked; revision: 79a6c87f777c6cc99a555172523564d8697112c6 (<a href="#event-E372">event E372</a>)</li>
+</ul>
+</section>
+<section aria-labelledby="recovery">
+<h2 id="recovery">Recovery</h2>
+<p>No process restarts recorded.</p>
+</section>
+<section aria-labelledby="failures">
+<h2 id="failures">Failures</h2>
+<ul>
+<li>Task AaKQY8w7KEsU7_AKKv6u: Offline subprocess failed (<a href="#event-E42">event E42</a>)</li>
+<li>Task AaKQY8rIKEsU7_AKKv43: Chrono diff is outside the allowlist (<a href="#event-E332">event E332</a>)</li>
+</ul>
+</section>
+<section aria-labelledby="gaps">
+<h2 id="gaps">Gaps</h2>
+<p>No gaps recorded.</p>
+</section>
+<section aria-labelledby="tirion-activity">
+<h2 id="tirion-activity">Tirion activity</h2>
+<dl>
+<dt>First action</dt><dd>unknown</dd>
+<dt>Last action</dt><dd>unknown</dd>
+<dt>Active span (first to last action)</dt><dd>unknown</dd>
+</dl>
+</section>
+<section aria-labelledby="timeline">
+<h2 id="timeline">Timeline</h2>
+<ol>
+<li id="event-E1" value="1">ID: E1; <strong>Started</strong>; 2026-12-21 15:16 UTC; task AaKQY8sqKEsU7_AKKv5O; attempt a1</li>
+<li id="event-E2" value="2">ID: E2; <strong>Finished</strong>; 2026-12-21 15:18 UTC; task AaKQY8sqKEsU7_AKKv5O; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E3" value="3">ID: E3; <strong>Finished</strong>; 2026-12-21 15:18 UTC; task AaKQY8sqKEsU7_AKKv5O; step 2 of 7 · fix; attempt a1; commit <code>d41ea6e9ee13aa34d4069f51bfbddbf6640b28b8</code></li>
+<li id="event-E4" value="4">ID: E4; <strong>Finished</strong>; 2026-12-21 15:18 UTC; task AaKQY8sqKEsU7_AKKv5O; step 3 of 7 · test; attempt a1</li>
+<li id="event-E5" value="5">ID: E5; <strong>Accepted</strong>; 2026-12-21 15:18 UTC; task AaKQY8sqKEsU7_AKKv5O; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E6" value="6">ID: E6; <strong>Blocked</strong>; 2026-12-21 15:18 UTC; task AaKQY8sqKEsU7_AKKv5O; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E7" value="7">ID: E7; <strong>Blocked</strong>; 2026-12-21 15:18 UTC; task AaKQY8sqKEsU7_AKKv5O; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E8" value="8">ID: E8; <strong>Finished</strong>; 2026-12-21 15:18 UTC; task AaKQY8sqKEsU7_AKKv5O; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E9" value="9">ID: E9; <strong>Started</strong>; 2026-12-21 15:24 UTC; task AaKQY8soKEsU7_AKKv5K; attempt a1</li>
+<li id="event-E10" value="10">ID: E10; <strong>Finished</strong>; 2026-12-21 15:26 UTC; task AaKQY8soKEsU7_AKKv5K; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E11" value="11">ID: E11; <strong>Finished</strong>; 2026-12-21 15:26 UTC; task AaKQY8soKEsU7_AKKv5K; step 2 of 7 · fix; attempt a1; commit <code>fd84ef581d5b9f92bf117712707385ae564b577e</code></li>
+<li id="event-E12" value="12">ID: E12; <strong>Finished</strong>; 2026-12-21 15:26 UTC; task AaKQY8soKEsU7_AKKv5K; step 3 of 7 · test; attempt a1</li>
+<li id="event-E13" value="13">ID: E13; <strong>Accepted</strong>; 2026-12-21 15:26 UTC; task AaKQY8soKEsU7_AKKv5K; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E14" value="14">ID: E14; <strong>Blocked</strong>; 2026-12-21 15:26 UTC; task AaKQY8soKEsU7_AKKv5K; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E15" value="15">ID: E15; <strong>Blocked</strong>; 2026-12-21 15:26 UTC; task AaKQY8soKEsU7_AKKv5K; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E16" value="16">ID: E16; <strong>Finished</strong>; 2026-12-21 15:26 UTC; task AaKQY8soKEsU7_AKKv5K; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E17" value="17">ID: E17; <strong>Started</strong>; 2026-12-21 15:32 UTC; task AaKQY8zRKEsU7_AKKv7u; attempt a1</li>
+<li id="event-E18" value="18">ID: E18; <strong>Finished</strong>; 2026-12-21 15:34 UTC; task AaKQY8zRKEsU7_AKKv7u; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E19" value="19">ID: E19; <strong>Finished</strong>; 2026-12-21 15:34 UTC; task AaKQY8zRKEsU7_AKKv7u; step 2 of 7 · fix; attempt a1; commit <code>c179df879a43d7a1aa1981c66c6dfdb3e7c217e9</code></li>
+<li id="event-E20" value="20">ID: E20; <strong>Finished</strong>; 2026-12-21 15:34 UTC; task AaKQY8zRKEsU7_AKKv7u; step 3 of 7 · test; attempt a1</li>
+<li id="event-E21" value="21">ID: E21; <strong>Accepted</strong>; 2026-12-21 15:34 UTC; task AaKQY8zRKEsU7_AKKv7u; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E22" value="22">ID: E22; <strong>Blocked</strong>; 2026-12-21 15:34 UTC; task AaKQY8zRKEsU7_AKKv7u; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E23" value="23">ID: E23; <strong>Blocked</strong>; 2026-12-21 15:34 UTC; task AaKQY8zRKEsU7_AKKv7u; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E24" value="24">ID: E24; <strong>Finished</strong>; 2026-12-21 15:34 UTC; task AaKQY8zRKEsU7_AKKv7u; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E25" value="25">ID: E25; <strong>Started</strong>; 2026-12-21 15:39 UTC; task AaKQY8spKEsU7_AKKv5L; attempt a1</li>
+<li id="event-E26" value="26">ID: E26; <strong>Finished</strong>; 2026-12-21 15:42 UTC; task AaKQY8spKEsU7_AKKv5L; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E27" value="27">ID: E27; <strong>Finished</strong>; 2026-12-21 15:42 UTC; task AaKQY8spKEsU7_AKKv5L; step 2 of 7 · fix; attempt a1; commit <code>f7424917e67b5d86906466dda9b5cf64c4e61e4c</code></li>
+<li id="event-E28" value="28">ID: E28; <strong>Finished</strong>; 2026-12-21 15:42 UTC; task AaKQY8spKEsU7_AKKv5L; step 3 of 7 · test; attempt a1</li>
+<li id="event-E29" value="29">ID: E29; <strong>Accepted</strong>; 2026-12-21 15:42 UTC; task AaKQY8spKEsU7_AKKv5L; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E30" value="30">ID: E30; <strong>Blocked</strong>; 2026-12-21 15:42 UTC; task AaKQY8spKEsU7_AKKv5L; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E31" value="31">ID: E31; <strong>Blocked</strong>; 2026-12-21 15:42 UTC; task AaKQY8spKEsU7_AKKv5L; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E32" value="32">ID: E32; <strong>Finished</strong>; 2026-12-21 15:42 UTC; task AaKQY8spKEsU7_AKKv5L; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E33" value="33">ID: E33; <strong>Started</strong>; 2026-12-21 15:47 UTC; task AaKQY8spKEsU7_AKKv5M; attempt a1</li>
+<li id="event-E34" value="34">ID: E34; <strong>Finished</strong>; 2026-12-21 15:50 UTC; task AaKQY8spKEsU7_AKKv5M; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E35" value="35">ID: E35; <strong>Finished</strong>; 2026-12-21 15:50 UTC; task AaKQY8spKEsU7_AKKv5M; step 2 of 7 · fix; attempt a1; commit <code>f08d70ec24de8cff8a323ff5631e56dd7b2f94dc</code></li>
+<li id="event-E36" value="36">ID: E36; <strong>Finished</strong>; 2026-12-21 15:50 UTC; task AaKQY8spKEsU7_AKKv5M; step 3 of 7 · test; attempt a1</li>
+<li id="event-E37" value="37">ID: E37; <strong>Accepted</strong>; 2026-12-21 15:50 UTC; task AaKQY8spKEsU7_AKKv5M; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E38" value="38">ID: E38; <strong>Blocked</strong>; 2026-12-21 15:50 UTC; task AaKQY8spKEsU7_AKKv5M; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E39" value="39">ID: E39; <strong>Blocked</strong>; 2026-12-21 15:50 UTC; task AaKQY8spKEsU7_AKKv5M; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E40" value="40">ID: E40; <strong>Finished</strong>; 2026-12-21 15:50 UTC; task AaKQY8spKEsU7_AKKv5M; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E41" value="41">ID: E41; <strong>Started</strong>; 2026-12-21 15:55 UTC; task AaKQY8w7KEsU7_AKKv6u; attempt a1</li>
+<li id="event-E42" value="42">ID: E42; <strong>Failed</strong>; 2026-12-21 15:55 UTC; task AaKQY8w7KEsU7_AKKv6u; attempt a1</li>
+<li id="event-E43" value="43">ID: E43; <strong>Started</strong>; 2026-12-21 16:03 UTC; task AaKQY8xXKEsU7_AKKv6z; attempt a1</li>
+<li id="event-E44" value="44">ID: E44; <strong>Finished</strong>; 2026-12-21 16:05 UTC; task AaKQY8xXKEsU7_AKKv6z; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E45" value="45">ID: E45; <strong>Finished</strong>; 2026-12-21 16:05 UTC; task AaKQY8xXKEsU7_AKKv6z; step 2 of 7 · fix; attempt a1; commit <code>d6e73558412d78b89301a50201b0af3f786d9742</code></li>
+<li id="event-E46" value="46">ID: E46; <strong>Finished</strong>; 2026-12-21 16:05 UTC; task AaKQY8xXKEsU7_AKKv6z; step 3 of 7 · test; attempt a1</li>
+<li id="event-E47" value="47">ID: E47; <strong>Accepted</strong>; 2026-12-21 16:05 UTC; task AaKQY8xXKEsU7_AKKv6z; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E48" value="48">ID: E48; <strong>Blocked</strong>; 2026-12-21 16:05 UTC; task AaKQY8xXKEsU7_AKKv6z; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E49" value="49">ID: E49; <strong>Blocked</strong>; 2026-12-21 16:05 UTC; task AaKQY8xXKEsU7_AKKv6z; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E50" value="50">ID: E50; <strong>Finished</strong>; 2026-12-21 16:05 UTC; task AaKQY8xXKEsU7_AKKv6z; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E51" value="51">ID: E51; <strong>Started</strong>; 2026-12-21 16:11 UTC; task AaKQY8xUKEsU7_AKKv6v; attempt a1</li>
+<li id="event-E52" value="52">ID: E52; <strong>Finished</strong>; 2026-12-21 16:13 UTC; task AaKQY8xUKEsU7_AKKv6v; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E53" value="53">ID: E53; <strong>Finished</strong>; 2026-12-21 16:13 UTC; task AaKQY8xUKEsU7_AKKv6v; step 2 of 7 · fix; attempt a1; commit <code>09518d545f3d0bd12a8cb632bfef6b2b6b14343e</code></li>
+<li id="event-E54" value="54">ID: E54; <strong>Finished</strong>; 2026-12-21 16:13 UTC; task AaKQY8xUKEsU7_AKKv6v; step 3 of 7 · test; attempt a1</li>
+<li id="event-E55" value="55">ID: E55; <strong>Accepted</strong>; 2026-12-21 16:13 UTC; task AaKQY8xUKEsU7_AKKv6v; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E56" value="56">ID: E56; <strong>Blocked</strong>; 2026-12-21 16:13 UTC; task AaKQY8xUKEsU7_AKKv6v; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E57" value="57">ID: E57; <strong>Blocked</strong>; 2026-12-21 16:13 UTC; task AaKQY8xUKEsU7_AKKv6v; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E58" value="58">ID: E58; <strong>Finished</strong>; 2026-12-21 16:13 UTC; task AaKQY8xUKEsU7_AKKv6v; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E59" value="59">ID: E59; <strong>Started</strong>; 2026-12-21 16:19 UTC; task AaKQY8v6KEsU7_AKKv6j; attempt a1</li>
+<li id="event-E60" value="60">ID: E60; <strong>Finished</strong>; 2026-12-21 16:21 UTC; task AaKQY8v6KEsU7_AKKv6j; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E61" value="61">ID: E61; <strong>Finished</strong>; 2026-12-21 16:21 UTC; task AaKQY8v6KEsU7_AKKv6j; step 2 of 7 · fix; attempt a1; commit <code>eb0fdf686c7a60a1a5745fddab986d13ccd03eb4</code></li>
+<li id="event-E62" value="62">ID: E62; <strong>Finished</strong>; 2026-12-21 16:21 UTC; task AaKQY8v6KEsU7_AKKv6j; step 3 of 7 · test; attempt a1</li>
+<li id="event-E63" value="63">ID: E63; <strong>Accepted</strong>; 2026-12-21 16:21 UTC; task AaKQY8v6KEsU7_AKKv6j; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E64" value="64">ID: E64; <strong>Blocked</strong>; 2026-12-21 16:21 UTC; task AaKQY8v6KEsU7_AKKv6j; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E65" value="65">ID: E65; <strong>Blocked</strong>; 2026-12-21 16:21 UTC; task AaKQY8v6KEsU7_AKKv6j; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E66" value="66">ID: E66; <strong>Finished</strong>; 2026-12-21 16:21 UTC; task AaKQY8v6KEsU7_AKKv6j; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E67" value="67">ID: E67; <strong>Started</strong>; 2026-12-21 16:26 UTC; task AaKQY8tiKEsU7_AKKv5Y; attempt a1</li>
+<li id="event-E68" value="68">ID: E68; <strong>Finished</strong>; 2026-12-21 16:29 UTC; task AaKQY8tiKEsU7_AKKv5Y; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E69" value="69">ID: E69; <strong>Finished</strong>; 2026-12-21 16:29 UTC; task AaKQY8tiKEsU7_AKKv5Y; step 2 of 7 · fix; attempt a1; commit <code>9e253bc69082b8719c7c826264fc0fcf6d1a5032</code></li>
+<li id="event-E70" value="70">ID: E70; <strong>Finished</strong>; 2026-12-21 16:29 UTC; task AaKQY8tiKEsU7_AKKv5Y; step 3 of 7 · test; attempt a1</li>
+<li id="event-E71" value="71">ID: E71; <strong>Accepted</strong>; 2026-12-21 16:29 UTC; task AaKQY8tiKEsU7_AKKv5Y; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E72" value="72">ID: E72; <strong>Blocked</strong>; 2026-12-21 16:29 UTC; task AaKQY8tiKEsU7_AKKv5Y; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E73" value="73">ID: E73; <strong>Blocked</strong>; 2026-12-21 16:29 UTC; task AaKQY8tiKEsU7_AKKv5Y; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E74" value="74">ID: E74; <strong>Finished</strong>; 2026-12-21 16:29 UTC; task AaKQY8tiKEsU7_AKKv5Y; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E75" value="75">ID: E75; <strong>Started</strong>; 2026-12-21 16:34 UTC; task AaKQY8t7KEsU7_AKKv5d; attempt a1</li>
+<li id="event-E76" value="76">ID: E76; <strong>Finished</strong>; 2026-12-21 16:37 UTC; task AaKQY8t7KEsU7_AKKv5d; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E77" value="77">ID: E77; <strong>Finished</strong>; 2026-12-21 16:37 UTC; task AaKQY8t7KEsU7_AKKv5d; step 2 of 7 · fix; attempt a1; commit <code>93ea419514e78f7d60c89502f7851a59ed6321f2</code></li>
+<li id="event-E78" value="78">ID: E78; <strong>Finished</strong>; 2026-12-21 16:37 UTC; task AaKQY8t7KEsU7_AKKv5d; step 3 of 7 · test; attempt a1</li>
+<li id="event-E79" value="79">ID: E79; <strong>Accepted</strong>; 2026-12-21 16:37 UTC; task AaKQY8t7KEsU7_AKKv5d; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E80" value="80">ID: E80; <strong>Blocked</strong>; 2026-12-21 16:37 UTC; task AaKQY8t7KEsU7_AKKv5d; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E81" value="81">ID: E81; <strong>Blocked</strong>; 2026-12-21 16:37 UTC; task AaKQY8t7KEsU7_AKKv5d; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E82" value="82">ID: E82; <strong>Finished</strong>; 2026-12-21 16:37 UTC; task AaKQY8t7KEsU7_AKKv5d; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E83" value="83">ID: E83; <strong>Started</strong>; 2026-12-21 16:42 UTC; task AaKQY8veKEsU7_AKKv6d; attempt a1</li>
+<li id="event-E84" value="84">ID: E84; <strong>Finished</strong>; 2026-12-21 16:44 UTC; task AaKQY8veKEsU7_AKKv6d; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E85" value="85">ID: E85; <strong>Finished</strong>; 2026-12-21 16:44 UTC; task AaKQY8veKEsU7_AKKv6d; step 2 of 7 · fix; attempt a1; commit <code>72ac4df533c9311b4fd361bf9b8c6c19475c84a9</code></li>
+<li id="event-E86" value="86">ID: E86; <strong>Finished</strong>; 2026-12-21 16:44 UTC; task AaKQY8veKEsU7_AKKv6d; step 3 of 7 · test; attempt a1</li>
+<li id="event-E87" value="87">ID: E87; <strong>Accepted</strong>; 2026-12-21 16:44 UTC; task AaKQY8veKEsU7_AKKv6d; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E88" value="88">ID: E88; <strong>Blocked</strong>; 2026-12-21 16:44 UTC; task AaKQY8veKEsU7_AKKv6d; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E89" value="89">ID: E89; <strong>Blocked</strong>; 2026-12-21 16:44 UTC; task AaKQY8veKEsU7_AKKv6d; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E90" value="90">ID: E90; <strong>Finished</strong>; 2026-12-21 16:44 UTC; task AaKQY8veKEsU7_AKKv6d; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E91" value="91">ID: E91; <strong>Started</strong>; 2026-12-21 16:50 UTC; task AaKQY8uXKEsU7_AKKv5v; attempt a1</li>
+<li id="event-E92" value="92">ID: E92; <strong>Finished</strong>; 2026-12-21 16:52 UTC; task AaKQY8uXKEsU7_AKKv5v; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E93" value="93">ID: E93; <strong>Finished</strong>; 2026-12-21 16:52 UTC; task AaKQY8uXKEsU7_AKKv5v; step 2 of 7 · fix; attempt a1; commit <code>76b6d3a8ee9d65d6502a6d4f99cab80c8233fb20</code></li>
+<li id="event-E94" value="94">ID: E94; <strong>Finished</strong>; 2026-12-21 16:52 UTC; task AaKQY8uXKEsU7_AKKv5v; step 3 of 7 · test; attempt a1</li>
+<li id="event-E95" value="95">ID: E95; <strong>Accepted</strong>; 2026-12-21 16:52 UTC; task AaKQY8uXKEsU7_AKKv5v; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E96" value="96">ID: E96; <strong>Blocked</strong>; 2026-12-21 16:52 UTC; task AaKQY8uXKEsU7_AKKv5v; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E97" value="97">ID: E97; <strong>Blocked</strong>; 2026-12-21 16:52 UTC; task AaKQY8uXKEsU7_AKKv5v; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E98" value="98">ID: E98; <strong>Finished</strong>; 2026-12-21 16:52 UTC; task AaKQY8uXKEsU7_AKKv5v; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E99" value="99">ID: E99; <strong>Started</strong>; 2026-12-21 16:58 UTC; task AaKQY8tDKEsU7_AKKv5U; attempt a1</li>
+<li id="event-E100" value="100">ID: E100; <strong>Finished</strong>; 2026-12-21 17:00 UTC; task AaKQY8tDKEsU7_AKKv5U; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E101" value="101">ID: E101; <strong>Finished</strong>; 2026-12-21 17:00 UTC; task AaKQY8tDKEsU7_AKKv5U; step 2 of 7 · fix; attempt a1; commit <code>92c969c510da141931cd61578eddbfc9ab48f967</code></li>
+<li id="event-E102" value="102">ID: E102; <strong>Finished</strong>; 2026-12-21 17:00 UTC; task AaKQY8tDKEsU7_AKKv5U; step 3 of 7 · test; attempt a1</li>
+<li id="event-E103" value="103">ID: E103; <strong>Accepted</strong>; 2026-12-21 17:00 UTC; task AaKQY8tDKEsU7_AKKv5U; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E104" value="104">ID: E104; <strong>Blocked</strong>; 2026-12-21 17:00 UTC; task AaKQY8tDKEsU7_AKKv5U; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E105" value="105">ID: E105; <strong>Blocked</strong>; 2026-12-21 17:00 UTC; task AaKQY8tDKEsU7_AKKv5U; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E106" value="106">ID: E106; <strong>Finished</strong>; 2026-12-21 17:00 UTC; task AaKQY8tDKEsU7_AKKv5U; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E107" value="107">ID: E107; <strong>Started</strong>; 2026-12-21 17:06 UTC; task AaKQY8tBKEsU7_AKKv5S; attempt a1</li>
+<li id="event-E108" value="108">ID: E108; <strong>Finished</strong>; 2026-12-21 17:08 UTC; task AaKQY8tBKEsU7_AKKv5S; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E109" value="109">ID: E109; <strong>Finished</strong>; 2026-12-21 17:08 UTC; task AaKQY8tBKEsU7_AKKv5S; step 2 of 7 · fix; attempt a1; commit <code>780ce14d55a7fe4073a55b6f966a9050e91b9fff</code></li>
+<li id="event-E110" value="110">ID: E110; <strong>Finished</strong>; 2026-12-21 17:08 UTC; task AaKQY8tBKEsU7_AKKv5S; step 3 of 7 · test; attempt a1</li>
+<li id="event-E111" value="111">ID: E111; <strong>Accepted</strong>; 2026-12-21 17:08 UTC; task AaKQY8tBKEsU7_AKKv5S; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E112" value="112">ID: E112; <strong>Blocked</strong>; 2026-12-21 17:08 UTC; task AaKQY8tBKEsU7_AKKv5S; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E113" value="113">ID: E113; <strong>Blocked</strong>; 2026-12-21 17:08 UTC; task AaKQY8tBKEsU7_AKKv5S; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E114" value="114">ID: E114; <strong>Finished</strong>; 2026-12-21 17:08 UTC; task AaKQY8tBKEsU7_AKKv5S; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E115" value="115">ID: E115; <strong>Started</strong>; 2026-12-21 17:13 UTC; task AaKQY8srKEsU7_AKKv5P; attempt a1</li>
+<li id="event-E116" value="116">ID: E116; <strong>Finished</strong>; 2026-12-21 17:16 UTC; task AaKQY8srKEsU7_AKKv5P; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E117" value="117">ID: E117; <strong>Finished</strong>; 2026-12-21 17:16 UTC; task AaKQY8srKEsU7_AKKv5P; step 2 of 7 · fix; attempt a1; commit <code>17f5d953d303888256d6cf7157e6d59795748ae4</code></li>
+<li id="event-E118" value="118">ID: E118; <strong>Finished</strong>; 2026-12-21 17:16 UTC; task AaKQY8srKEsU7_AKKv5P; step 3 of 7 · test; attempt a1</li>
+<li id="event-E119" value="119">ID: E119; <strong>Accepted</strong>; 2026-12-21 17:16 UTC; task AaKQY8srKEsU7_AKKv5P; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E120" value="120">ID: E120; <strong>Blocked</strong>; 2026-12-21 17:16 UTC; task AaKQY8srKEsU7_AKKv5P; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E121" value="121">ID: E121; <strong>Blocked</strong>; 2026-12-21 17:16 UTC; task AaKQY8srKEsU7_AKKv5P; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E122" value="122">ID: E122; <strong>Finished</strong>; 2026-12-21 17:16 UTC; task AaKQY8srKEsU7_AKKv5P; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E123" value="123">ID: E123; <strong>Started</strong>; 2026-12-21 17:21 UTC; task AaKQY8w6KEsU7_AKKv6q; attempt a1</li>
+<li id="event-E124" value="124">ID: E124; <strong>Finished</strong>; 2026-12-21 17:24 UTC; task AaKQY8w6KEsU7_AKKv6q; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E125" value="125">ID: E125; <strong>Finished</strong>; 2026-12-21 17:24 UTC; task AaKQY8w6KEsU7_AKKv6q; step 2 of 7 · fix; attempt a1; commit <code>adcbae50cc7e41eb92eec45a647b6574dce3b95d</code></li>
+<li id="event-E126" value="126">ID: E126; <strong>Finished</strong>; 2026-12-21 17:24 UTC; task AaKQY8w6KEsU7_AKKv6q; step 3 of 7 · test; attempt a1</li>
+<li id="event-E127" value="127">ID: E127; <strong>Accepted</strong>; 2026-12-21 17:24 UTC; task AaKQY8w6KEsU7_AKKv6q; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E128" value="128">ID: E128; <strong>Blocked</strong>; 2026-12-21 17:24 UTC; task AaKQY8w6KEsU7_AKKv6q; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E129" value="129">ID: E129; <strong>Blocked</strong>; 2026-12-21 17:24 UTC; task AaKQY8w6KEsU7_AKKv6q; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E130" value="130">ID: E130; <strong>Finished</strong>; 2026-12-21 17:24 UTC; task AaKQY8w6KEsU7_AKKv6q; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E131" value="131">ID: E131; <strong>Started</strong>; 2026-12-21 17:29 UTC; task AaKQY8w3KEsU7_AKKv6o; attempt a1</li>
+<li id="event-E132" value="132">ID: E132; <strong>Finished</strong>; 2026-12-21 17:31 UTC; task AaKQY8w3KEsU7_AKKv6o; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E133" value="133">ID: E133; <strong>Finished</strong>; 2026-12-21 17:31 UTC; task AaKQY8w3KEsU7_AKKv6o; step 2 of 7 · fix; attempt a1; commit <code>fc7e1fe1d6be0d5d0c4bb4d50809c1f1f7484d9d</code></li>
+<li id="event-E134" value="134">ID: E134; <strong>Finished</strong>; 2026-12-21 17:31 UTC; task AaKQY8w3KEsU7_AKKv6o; step 3 of 7 · test; attempt a1</li>
+<li id="event-E135" value="135">ID: E135; <strong>Accepted</strong>; 2026-12-21 17:31 UTC; task AaKQY8w3KEsU7_AKKv6o; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E136" value="136">ID: E136; <strong>Blocked</strong>; 2026-12-21 17:31 UTC; task AaKQY8w3KEsU7_AKKv6o; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E137" value="137">ID: E137; <strong>Blocked</strong>; 2026-12-21 17:31 UTC; task AaKQY8w3KEsU7_AKKv6o; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E138" value="138">ID: E138; <strong>Finished</strong>; 2026-12-21 17:31 UTC; task AaKQY8w3KEsU7_AKKv6o; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E139" value="139">ID: E139; <strong>Started</strong>; 2026-12-21 17:37 UTC; task AaKQY8yfKEsU7_AKKv7I; attempt a1</li>
+<li id="event-E140" value="140">ID: E140; <strong>Finished</strong>; 2026-12-21 17:39 UTC; task AaKQY8yfKEsU7_AKKv7I; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E141" value="141">ID: E141; <strong>Finished</strong>; 2026-12-21 17:39 UTC; task AaKQY8yfKEsU7_AKKv7I; step 2 of 7 · fix; attempt a1; commit <code>d67a67dff9aa8ce0845fe9d7d6bdbc89bac59020</code></li>
+<li id="event-E142" value="142">ID: E142; <strong>Finished</strong>; 2026-12-21 17:39 UTC; task AaKQY8yfKEsU7_AKKv7I; step 3 of 7 · test; attempt a1</li>
+<li id="event-E143" value="143">ID: E143; <strong>Accepted</strong>; 2026-12-21 17:39 UTC; task AaKQY8yfKEsU7_AKKv7I; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E144" value="144">ID: E144; <strong>Blocked</strong>; 2026-12-21 17:39 UTC; task AaKQY8yfKEsU7_AKKv7I; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E145" value="145">ID: E145; <strong>Blocked</strong>; 2026-12-21 17:39 UTC; task AaKQY8yfKEsU7_AKKv7I; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E146" value="146">ID: E146; <strong>Finished</strong>; 2026-12-21 17:39 UTC; task AaKQY8yfKEsU7_AKKv7I; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E147" value="147">ID: E147; <strong>Started</strong>; 2026-12-21 17:45 UTC; task AaKQY8vbKEsU7_AKKv6R; attempt a1</li>
+<li id="event-E148" value="148">ID: E148; <strong>Finished</strong>; 2026-12-21 17:47 UTC; task AaKQY8vbKEsU7_AKKv6R; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E149" value="149">ID: E149; <strong>Finished</strong>; 2026-12-21 17:47 UTC; task AaKQY8vbKEsU7_AKKv6R; step 2 of 7 · fix; attempt a1; commit <code>d4048aee5e3892160b75d17f8b87b8372316194b</code></li>
+<li id="event-E150" value="150">ID: E150; <strong>Finished</strong>; 2026-12-21 17:47 UTC; task AaKQY8vbKEsU7_AKKv6R; step 3 of 7 · test; attempt a1</li>
+<li id="event-E151" value="151">ID: E151; <strong>Accepted</strong>; 2026-12-21 17:47 UTC; task AaKQY8vbKEsU7_AKKv6R; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E152" value="152">ID: E152; <strong>Blocked</strong>; 2026-12-21 17:47 UTC; task AaKQY8vbKEsU7_AKKv6R; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E153" value="153">ID: E153; <strong>Blocked</strong>; 2026-12-21 17:47 UTC; task AaKQY8vbKEsU7_AKKv6R; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E154" value="154">ID: E154; <strong>Finished</strong>; 2026-12-21 17:47 UTC; task AaKQY8vbKEsU7_AKKv6R; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E155" value="155">ID: E155; <strong>Started</strong>; 2026-12-21 17:53 UTC; task AaKQY8uzKEsU7_AKKv5-; attempt a1</li>
+<li id="event-E156" value="156">ID: E156; <strong>Finished</strong>; 2026-12-21 17:55 UTC; task AaKQY8uzKEsU7_AKKv5-; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E157" value="157">ID: E157; <strong>Finished</strong>; 2026-12-21 17:55 UTC; task AaKQY8uzKEsU7_AKKv5-; step 2 of 7 · fix; attempt a1; commit <code>9e53afe71e015fe36be500b872748c3b3d8d1489</code></li>
+<li id="event-E158" value="158">ID: E158; <strong>Finished</strong>; 2026-12-21 17:55 UTC; task AaKQY8uzKEsU7_AKKv5-; step 3 of 7 · test; attempt a1</li>
+<li id="event-E159" value="159">ID: E159; <strong>Accepted</strong>; 2026-12-21 17:55 UTC; task AaKQY8uzKEsU7_AKKv5-; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E160" value="160">ID: E160; <strong>Blocked</strong>; 2026-12-21 17:55 UTC; task AaKQY8uzKEsU7_AKKv5-; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E161" value="161">ID: E161; <strong>Blocked</strong>; 2026-12-21 17:55 UTC; task AaKQY8uzKEsU7_AKKv5-; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E162" value="162">ID: E162; <strong>Finished</strong>; 2026-12-21 17:55 UTC; task AaKQY8uzKEsU7_AKKv5-; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E163" value="163">ID: E163; <strong>Started</strong>; 2026-12-21 18:00 UTC; task AaKQY8xwKEsU7_AKKv67; attempt a1</li>
+<li id="event-E164" value="164">ID: E164; <strong>Finished</strong>; 2026-12-21 18:03 UTC; task AaKQY8xwKEsU7_AKKv67; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E165" value="165">ID: E165; <strong>Finished</strong>; 2026-12-21 18:03 UTC; task AaKQY8xwKEsU7_AKKv67; step 2 of 7 · fix; attempt a1; commit <code>8d936c4557db81159a0763fedad20ffafb0ee3b4</code></li>
+<li id="event-E166" value="166">ID: E166; <strong>Finished</strong>; 2026-12-21 18:03 UTC; task AaKQY8xwKEsU7_AKKv67; step 3 of 7 · test; attempt a1</li>
+<li id="event-E167" value="167">ID: E167; <strong>Accepted</strong>; 2026-12-21 18:03 UTC; task AaKQY8xwKEsU7_AKKv67; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E168" value="168">ID: E168; <strong>Blocked</strong>; 2026-12-21 18:03 UTC; task AaKQY8xwKEsU7_AKKv67; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E169" value="169">ID: E169; <strong>Blocked</strong>; 2026-12-21 18:03 UTC; task AaKQY8xwKEsU7_AKKv67; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E170" value="170">ID: E170; <strong>Finished</strong>; 2026-12-21 18:03 UTC; task AaKQY8xwKEsU7_AKKv67; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E171" value="171">ID: E171; <strong>Started</strong>; 2026-12-21 18:08 UTC; task AaKQY8yHKEsU7_AKKv6_; attempt a1</li>
+<li id="event-E172" value="172">ID: E172; <strong>Finished</strong>; 2026-12-21 18:11 UTC; task AaKQY8yHKEsU7_AKKv6_; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E173" value="173">ID: E173; <strong>Finished</strong>; 2026-12-21 18:11 UTC; task AaKQY8yHKEsU7_AKKv6_; step 2 of 7 · fix; attempt a1; commit <code>1479b8e073f020b4abd831d6e71231883c218e30</code></li>
+<li id="event-E174" value="174">ID: E174; <strong>Finished</strong>; 2026-12-21 18:11 UTC; task AaKQY8yHKEsU7_AKKv6_; step 3 of 7 · test; attempt a1</li>
+<li id="event-E175" value="175">ID: E175; <strong>Accepted</strong>; 2026-12-21 18:11 UTC; task AaKQY8yHKEsU7_AKKv6_; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E176" value="176">ID: E176; <strong>Blocked</strong>; 2026-12-21 18:11 UTC; task AaKQY8yHKEsU7_AKKv6_; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E177" value="177">ID: E177; <strong>Blocked</strong>; 2026-12-21 18:11 UTC; task AaKQY8yHKEsU7_AKKv6_; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E178" value="178">ID: E178; <strong>Finished</strong>; 2026-12-21 18:11 UTC; task AaKQY8yHKEsU7_AKKv6_; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E179" value="179">ID: E179; <strong>Started</strong>; 2026-12-21 18:16 UTC; task AaKQY8ydKEsU7_AKKv7C; attempt a1</li>
+<li id="event-E180" value="180">ID: E180; <strong>Finished</strong>; 2026-12-21 18:18 UTC; task AaKQY8ydKEsU7_AKKv7C; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E181" value="181">ID: E181; <strong>Finished</strong>; 2026-12-21 18:18 UTC; task AaKQY8ydKEsU7_AKKv7C; step 2 of 7 · fix; attempt a1; commit <code>36c8f98abd7422d3760bfa631ccfbb156074be79</code></li>
+<li id="event-E182" value="182">ID: E182; <strong>Finished</strong>; 2026-12-21 18:18 UTC; task AaKQY8ydKEsU7_AKKv7C; step 3 of 7 · test; attempt a1</li>
+<li id="event-E183" value="183">ID: E183; <strong>Accepted</strong>; 2026-12-21 18:18 UTC; task AaKQY8ydKEsU7_AKKv7C; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E184" value="184">ID: E184; <strong>Blocked</strong>; 2026-12-21 18:18 UTC; task AaKQY8ydKEsU7_AKKv7C; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E185" value="185">ID: E185; <strong>Blocked</strong>; 2026-12-21 18:18 UTC; task AaKQY8ydKEsU7_AKKv7C; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E186" value="186">ID: E186; <strong>Finished</strong>; 2026-12-21 18:18 UTC; task AaKQY8ydKEsU7_AKKv7C; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E187" value="187">ID: E187; <strong>Started</strong>; 2026-12-21 18:24 UTC; task AaKQY8zRKEsU7_AKKv7o; attempt a1</li>
+<li id="event-E188" value="188">ID: E188; <strong>Finished</strong>; 2026-12-21 18:26 UTC; task AaKQY8zRKEsU7_AKKv7o; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E189" value="189">ID: E189; <strong>Finished</strong>; 2026-12-21 18:26 UTC; task AaKQY8zRKEsU7_AKKv7o; step 2 of 7 · fix; attempt a1; commit <code>28ef45c2245b6da24522d746a28ed6bbe9588ca1</code></li>
+<li id="event-E190" value="190">ID: E190; <strong>Finished</strong>; 2026-12-21 18:26 UTC; task AaKQY8zRKEsU7_AKKv7o; step 3 of 7 · test; attempt a1</li>
+<li id="event-E191" value="191">ID: E191; <strong>Accepted</strong>; 2026-12-21 18:26 UTC; task AaKQY8zRKEsU7_AKKv7o; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E192" value="192">ID: E192; <strong>Blocked</strong>; 2026-12-21 18:26 UTC; task AaKQY8zRKEsU7_AKKv7o; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E193" value="193">ID: E193; <strong>Blocked</strong>; 2026-12-21 18:26 UTC; task AaKQY8zRKEsU7_AKKv7o; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E194" value="194">ID: E194; <strong>Finished</strong>; 2026-12-21 18:26 UTC; task AaKQY8zRKEsU7_AKKv7o; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E195" value="195">ID: E195; <strong>Started</strong>; 2026-12-21 18:32 UTC; task AaKQY8qsKEsU7_AKKv4q; attempt a1</li>
+<li id="event-E196" value="196">ID: E196; <strong>Finished</strong>; 2026-12-21 18:34 UTC; task AaKQY8qsKEsU7_AKKv4q; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E197" value="197">ID: E197; <strong>Finished</strong>; 2026-12-21 18:34 UTC; task AaKQY8qsKEsU7_AKKv4q; step 2 of 7 · fix; attempt a1; commit <code>fce1d145634ccb45425d0153f30c691a5ca0c6ae</code></li>
+<li id="event-E198" value="198">ID: E198; <strong>Finished</strong>; 2026-12-21 18:34 UTC; task AaKQY8qsKEsU7_AKKv4q; step 3 of 7 · test; attempt a1</li>
+<li id="event-E199" value="199">ID: E199; <strong>Accepted</strong>; 2026-12-21 18:34 UTC; task AaKQY8qsKEsU7_AKKv4q; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E200" value="200">ID: E200; <strong>Blocked</strong>; 2026-12-21 18:34 UTC; task AaKQY8qsKEsU7_AKKv4q; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E201" value="201">ID: E201; <strong>Blocked</strong>; 2026-12-21 18:34 UTC; task AaKQY8qsKEsU7_AKKv4q; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E202" value="202">ID: E202; <strong>Finished</strong>; 2026-12-21 18:34 UTC; task AaKQY8qsKEsU7_AKKv4q; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E203" value="203">ID: E203; <strong>Started</strong>; 2026-12-21 18:39 UTC; task AaKQY8xbKEsU7_AKKv63; attempt a1</li>
+<li id="event-E204" value="204">ID: E204; <strong>Finished</strong>; 2026-12-21 18:42 UTC; task AaKQY8xbKEsU7_AKKv63; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E205" value="205">ID: E205; <strong>Finished</strong>; 2026-12-21 18:42 UTC; task AaKQY8xbKEsU7_AKKv63; step 2 of 7 · fix; attempt a1; commit <code>4bc9bb8a452de1e9559455d7e264607e944edd52</code></li>
+<li id="event-E206" value="206">ID: E206; <strong>Finished</strong>; 2026-12-21 18:42 UTC; task AaKQY8xbKEsU7_AKKv63; step 3 of 7 · test; attempt a1</li>
+<li id="event-E207" value="207">ID: E207; <strong>Accepted</strong>; 2026-12-21 18:42 UTC; task AaKQY8xbKEsU7_AKKv63; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E208" value="208">ID: E208; <strong>Blocked</strong>; 2026-12-21 18:42 UTC; task AaKQY8xbKEsU7_AKKv63; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E209" value="209">ID: E209; <strong>Blocked</strong>; 2026-12-21 18:42 UTC; task AaKQY8xbKEsU7_AKKv63; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E210" value="210">ID: E210; <strong>Finished</strong>; 2026-12-21 18:42 UTC; task AaKQY8xbKEsU7_AKKv63; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E211" value="211">ID: E211; <strong>Started</strong>; 2026-12-21 18:47 UTC; task AaKQY8uSKEsU7_AKKv5j; attempt a1</li>
+<li id="event-E212" value="212">ID: E212; <strong>Finished</strong>; 2026-12-21 18:50 UTC; task AaKQY8uSKEsU7_AKKv5j; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E213" value="213">ID: E213; <strong>Finished</strong>; 2026-12-21 18:50 UTC; task AaKQY8uSKEsU7_AKKv5j; step 2 of 7 · fix; attempt a1; commit <code>53f673775987495903a8a77952cbc2074173b544</code></li>
+<li id="event-E214" value="214">ID: E214; <strong>Finished</strong>; 2026-12-21 18:50 UTC; task AaKQY8uSKEsU7_AKKv5j; step 3 of 7 · test; attempt a1</li>
+<li id="event-E215" value="215">ID: E215; <strong>Accepted</strong>; 2026-12-21 18:50 UTC; task AaKQY8uSKEsU7_AKKv5j; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E216" value="216">ID: E216; <strong>Blocked</strong>; 2026-12-21 18:50 UTC; task AaKQY8uSKEsU7_AKKv5j; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E217" value="217">ID: E217; <strong>Blocked</strong>; 2026-12-21 18:50 UTC; task AaKQY8uSKEsU7_AKKv5j; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E218" value="218">ID: E218; <strong>Finished</strong>; 2026-12-21 18:50 UTC; task AaKQY8uSKEsU7_AKKv5j; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E219" value="219">ID: E219; <strong>Started</strong>; 2026-12-21 18:55 UTC; task AaKQY8tjKEsU7_AKKv5b; attempt a1</li>
+<li id="event-E220" value="220">ID: E220; <strong>Finished</strong>; 2026-12-21 18:58 UTC; task AaKQY8tjKEsU7_AKKv5b; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E221" value="221">ID: E221; <strong>Finished</strong>; 2026-12-21 18:58 UTC; task AaKQY8tjKEsU7_AKKv5b; step 2 of 7 · fix; attempt a1; commit <code>95e1f706208a20299371d96f13101faebdd851d6</code></li>
+<li id="event-E222" value="222">ID: E222; <strong>Finished</strong>; 2026-12-21 18:58 UTC; task AaKQY8tjKEsU7_AKKv5b; step 3 of 7 · test; attempt a1</li>
+<li id="event-E223" value="223">ID: E223; <strong>Accepted</strong>; 2026-12-21 18:58 UTC; task AaKQY8tjKEsU7_AKKv5b; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E224" value="224">ID: E224; <strong>Blocked</strong>; 2026-12-21 18:58 UTC; task AaKQY8tjKEsU7_AKKv5b; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E225" value="225">ID: E225; <strong>Blocked</strong>; 2026-12-21 18:58 UTC; task AaKQY8tjKEsU7_AKKv5b; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E226" value="226">ID: E226; <strong>Finished</strong>; 2026-12-21 18:58 UTC; task AaKQY8tjKEsU7_AKKv5b; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E227" value="227">ID: E227; <strong>Started</strong>; 2026-12-21 19:03 UTC; task AaKQY8oPKEsU7_AKKv4g; attempt a1</li>
+<li id="event-E228" value="228">ID: E228; <strong>Finished</strong>; 2026-12-21 19:05 UTC; task AaKQY8oPKEsU7_AKKv4g; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E229" value="229">ID: E229; <strong>Finished</strong>; 2026-12-21 19:05 UTC; task AaKQY8oPKEsU7_AKKv4g; step 2 of 7 · fix; attempt a1; commit <code>f5cc7af267e4af77cee8ef9b85b0cd36fc6be8c9</code></li>
+<li id="event-E230" value="230">ID: E230; <strong>Finished</strong>; 2026-12-21 19:05 UTC; task AaKQY8oPKEsU7_AKKv4g; step 3 of 7 · test; attempt a1</li>
+<li id="event-E231" value="231">ID: E231; <strong>Accepted</strong>; 2026-12-21 19:05 UTC; task AaKQY8oPKEsU7_AKKv4g; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E232" value="232">ID: E232; <strong>Blocked</strong>; 2026-12-21 19:05 UTC; task AaKQY8oPKEsU7_AKKv4g; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E233" value="233">ID: E233; <strong>Blocked</strong>; 2026-12-21 19:05 UTC; task AaKQY8oPKEsU7_AKKv4g; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E234" value="234">ID: E234; <strong>Finished</strong>; 2026-12-21 19:05 UTC; task AaKQY8oPKEsU7_AKKv4g; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E235" value="235">ID: E235; <strong>Started</strong>; 2026-12-21 19:11 UTC; task AaKQY8zKKEsU7_AKKv7X; attempt a1</li>
+<li id="event-E236" value="236">ID: E236; <strong>Finished</strong>; 2026-12-21 19:13 UTC; task AaKQY8zKKEsU7_AKKv7X; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E237" value="237">ID: E237; <strong>Finished</strong>; 2026-12-21 19:13 UTC; task AaKQY8zKKEsU7_AKKv7X; step 2 of 7 · fix; attempt a1; commit <code>cae6b74bd1bdb12d85d686d49da8f3ddbd7ffedc</code></li>
+<li id="event-E238" value="238">ID: E238; <strong>Finished</strong>; 2026-12-21 19:13 UTC; task AaKQY8zKKEsU7_AKKv7X; step 3 of 7 · test; attempt a1</li>
+<li id="event-E239" value="239">ID: E239; <strong>Accepted</strong>; 2026-12-21 19:13 UTC; task AaKQY8zKKEsU7_AKKv7X; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E240" value="240">ID: E240; <strong>Blocked</strong>; 2026-12-21 19:13 UTC; task AaKQY8zKKEsU7_AKKv7X; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E241" value="241">ID: E241; <strong>Blocked</strong>; 2026-12-21 19:13 UTC; task AaKQY8zKKEsU7_AKKv7X; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E242" value="242">ID: E242; <strong>Finished</strong>; 2026-12-21 19:13 UTC; task AaKQY8zKKEsU7_AKKv7X; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E243" value="243">ID: E243; <strong>Started</strong>; 2026-12-21 19:19 UTC; task AaKQY8y1KEsU7_AKKv7R; attempt a1</li>
+<li id="event-E244" value="244">ID: E244; <strong>Finished</strong>; 2026-12-21 19:21 UTC; task AaKQY8y1KEsU7_AKKv7R; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E245" value="245">ID: E245; <strong>Finished</strong>; 2026-12-21 19:21 UTC; task AaKQY8y1KEsU7_AKKv7R; step 2 of 7 · fix; attempt a1; commit <code>39c6d08783d6a0e92536b29b3b8aef944c9dc26c</code></li>
+<li id="event-E246" value="246">ID: E246; <strong>Finished</strong>; 2026-12-21 19:21 UTC; task AaKQY8y1KEsU7_AKKv7R; step 3 of 7 · test; attempt a1</li>
+<li id="event-E247" value="247">ID: E247; <strong>Accepted</strong>; 2026-12-21 19:21 UTC; task AaKQY8y1KEsU7_AKKv7R; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E248" value="248">ID: E248; <strong>Blocked</strong>; 2026-12-21 19:21 UTC; task AaKQY8y1KEsU7_AKKv7R; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E249" value="249">ID: E249; <strong>Blocked</strong>; 2026-12-21 19:21 UTC; task AaKQY8y1KEsU7_AKKv7R; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E250" value="250">ID: E250; <strong>Finished</strong>; 2026-12-21 19:21 UTC; task AaKQY8y1KEsU7_AKKv7R; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E251" value="251">ID: E251; <strong>Started</strong>; 2026-12-21 19:26 UTC; task AaKQY8vfKEsU7_AKKv6g; attempt a1</li>
+<li id="event-E252" value="252">ID: E252; <strong>Finished</strong>; 2026-12-21 19:29 UTC; task AaKQY8vfKEsU7_AKKv6g; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E253" value="253">ID: E253; <strong>Finished</strong>; 2026-12-21 19:29 UTC; task AaKQY8vfKEsU7_AKKv6g; step 2 of 7 · fix; attempt a1; commit <code>029203eebb4fe7cd153292076939db5cb33aa870</code></li>
+<li id="event-E254" value="254">ID: E254; <strong>Finished</strong>; 2026-12-21 19:29 UTC; task AaKQY8vfKEsU7_AKKv6g; step 3 of 7 · test; attempt a1</li>
+<li id="event-E255" value="255">ID: E255; <strong>Accepted</strong>; 2026-12-21 19:29 UTC; task AaKQY8vfKEsU7_AKKv6g; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E256" value="256">ID: E256; <strong>Blocked</strong>; 2026-12-21 19:29 UTC; task AaKQY8vfKEsU7_AKKv6g; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E257" value="257">ID: E257; <strong>Blocked</strong>; 2026-12-21 19:29 UTC; task AaKQY8vfKEsU7_AKKv6g; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E258" value="258">ID: E258; <strong>Finished</strong>; 2026-12-21 19:29 UTC; task AaKQY8vfKEsU7_AKKv6g; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E259" value="259">ID: E259; <strong>Started</strong>; 2026-12-21 19:34 UTC; task AaKQY8vcKEsU7_AKKv6X; attempt a1</li>
+<li id="event-E260" value="260">ID: E260; <strong>Finished</strong>; 2026-12-21 19:37 UTC; task AaKQY8vcKEsU7_AKKv6X; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E261" value="261">ID: E261; <strong>Finished</strong>; 2026-12-21 19:37 UTC; task AaKQY8vcKEsU7_AKKv6X; step 2 of 7 · fix; attempt a1; commit <code>a7d3241348665efe0d78624d76869569389fc7f2</code></li>
+<li id="event-E262" value="262">ID: E262; <strong>Finished</strong>; 2026-12-21 19:37 UTC; task AaKQY8vcKEsU7_AKKv6X; step 3 of 7 · test; attempt a1</li>
+<li id="event-E263" value="263">ID: E263; <strong>Accepted</strong>; 2026-12-21 19:37 UTC; task AaKQY8vcKEsU7_AKKv6X; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E264" value="264">ID: E264; <strong>Blocked</strong>; 2026-12-21 19:37 UTC; task AaKQY8vcKEsU7_AKKv6X; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E265" value="265">ID: E265; <strong>Blocked</strong>; 2026-12-21 19:37 UTC; task AaKQY8vcKEsU7_AKKv6X; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E266" value="266">ID: E266; <strong>Finished</strong>; 2026-12-21 19:37 UTC; task AaKQY8vcKEsU7_AKKv6X; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E267" value="267">ID: E267; <strong>Started</strong>; 2026-12-21 19:42 UTC; task AaKQY8vFKEsU7_AKKv6I; attempt a1</li>
+<li id="event-E268" value="268">ID: E268; <strong>Finished</strong>; 2026-12-21 19:44 UTC; task AaKQY8vFKEsU7_AKKv6I; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E269" value="269">ID: E269; <strong>Finished</strong>; 2026-12-21 19:44 UTC; task AaKQY8vFKEsU7_AKKv6I; step 2 of 7 · fix; attempt a1; commit <code>5f2a79db8103fcded8f38655a1af594583dad4c8</code></li>
+<li id="event-E270" value="270">ID: E270; <strong>Finished</strong>; 2026-12-21 19:44 UTC; task AaKQY8vFKEsU7_AKKv6I; step 3 of 7 · test; attempt a1</li>
+<li id="event-E271" value="271">ID: E271; <strong>Accepted</strong>; 2026-12-21 19:44 UTC; task AaKQY8vFKEsU7_AKKv6I; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E272" value="272">ID: E272; <strong>Blocked</strong>; 2026-12-21 19:44 UTC; task AaKQY8vFKEsU7_AKKv6I; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E273" value="273">ID: E273; <strong>Blocked</strong>; 2026-12-21 19:44 UTC; task AaKQY8vFKEsU7_AKKv6I; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E274" value="274">ID: E274; <strong>Finished</strong>; 2026-12-21 19:44 UTC; task AaKQY8vFKEsU7_AKKv6I; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E275" value="275">ID: E275; <strong>Started</strong>; 2026-12-21 19:50 UTC; task AaKQY8vEKEsU7_AKKv6H; attempt a1</li>
+<li id="event-E276" value="276">ID: E276; <strong>Finished</strong>; 2026-12-21 19:52 UTC; task AaKQY8vEKEsU7_AKKv6H; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E277" value="277">ID: E277; <strong>Finished</strong>; 2026-12-21 19:52 UTC; task AaKQY8vEKEsU7_AKKv6H; step 2 of 7 · fix; attempt a1; commit <code>f1ea69e6eb553f013b10454fa988fd9af76ea9ea</code></li>
+<li id="event-E278" value="278">ID: E278; <strong>Finished</strong>; 2026-12-21 19:52 UTC; task AaKQY8vEKEsU7_AKKv6H; step 3 of 7 · test; attempt a1</li>
+<li id="event-E279" value="279">ID: E279; <strong>Accepted</strong>; 2026-12-21 19:52 UTC; task AaKQY8vEKEsU7_AKKv6H; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E280" value="280">ID: E280; <strong>Blocked</strong>; 2026-12-21 19:52 UTC; task AaKQY8vEKEsU7_AKKv6H; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E281" value="281">ID: E281; <strong>Blocked</strong>; 2026-12-21 19:52 UTC; task AaKQY8vEKEsU7_AKKv6H; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E282" value="282">ID: E282; <strong>Finished</strong>; 2026-12-21 19:52 UTC; task AaKQY8vEKEsU7_AKKv6H; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E283" value="283">ID: E283; <strong>Started</strong>; 2026-12-21 19:58 UTC; task AaKQY8uXKEsU7_AKKv5y; attempt a1</li>
+<li id="event-E284" value="284">ID: E284; <strong>Finished</strong>; 2026-12-21 20:00 UTC; task AaKQY8uXKEsU7_AKKv5y; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E285" value="285">ID: E285; <strong>Finished</strong>; 2026-12-21 20:00 UTC; task AaKQY8uXKEsU7_AKKv5y; step 2 of 7 · fix; attempt a1; commit <code>f6b08a4aeb0ec3d1063a2caa8d40c0332b8de9eb</code></li>
+<li id="event-E286" value="286">ID: E286; <strong>Finished</strong>; 2026-12-21 20:00 UTC; task AaKQY8uXKEsU7_AKKv5y; step 3 of 7 · test; attempt a1</li>
+<li id="event-E287" value="287">ID: E287; <strong>Accepted</strong>; 2026-12-21 20:00 UTC; task AaKQY8uXKEsU7_AKKv5y; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E288" value="288">ID: E288; <strong>Blocked</strong>; 2026-12-21 20:00 UTC; task AaKQY8uXKEsU7_AKKv5y; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E289" value="289">ID: E289; <strong>Blocked</strong>; 2026-12-21 20:00 UTC; task AaKQY8uXKEsU7_AKKv5y; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E290" value="290">ID: E290; <strong>Finished</strong>; 2026-12-21 20:00 UTC; task AaKQY8uXKEsU7_AKKv5y; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E291" value="291">ID: E291; <strong>Started</strong>; 2026-12-21 20:06 UTC; task AaKQY8vDKEsU7_AKKv6E; attempt a1</li>
+<li id="event-E292" value="292">ID: E292; <strong>Finished</strong>; 2026-12-21 20:08 UTC; task AaKQY8vDKEsU7_AKKv6E; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E293" value="293">ID: E293; <strong>Finished</strong>; 2026-12-21 20:08 UTC; task AaKQY8vDKEsU7_AKKv6E; step 2 of 7 · fix; attempt a1; commit <code>1407897b958642ad5f450c86d8b2f9839f683f7b</code></li>
+<li id="event-E294" value="294">ID: E294; <strong>Finished</strong>; 2026-12-21 20:08 UTC; task AaKQY8vDKEsU7_AKKv6E; step 3 of 7 · test; attempt a1</li>
+<li id="event-E295" value="295">ID: E295; <strong>Accepted</strong>; 2026-12-21 20:08 UTC; task AaKQY8vDKEsU7_AKKv6E; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E296" value="296">ID: E296; <strong>Blocked</strong>; 2026-12-21 20:08 UTC; task AaKQY8vDKEsU7_AKKv6E; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E297" value="297">ID: E297; <strong>Blocked</strong>; 2026-12-21 20:08 UTC; task AaKQY8vDKEsU7_AKKv6E; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E298" value="298">ID: E298; <strong>Finished</strong>; 2026-12-21 20:08 UTC; task AaKQY8vDKEsU7_AKKv6E; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E299" value="299">ID: E299; <strong>Started</strong>; 2026-12-21 20:13 UTC; task AaKQY8rhKEsU7_AKKv46; attempt a1</li>
+<li id="event-E300" value="300">ID: E300; <strong>Finished</strong>; 2026-12-21 20:16 UTC; task AaKQY8rhKEsU7_AKKv46; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E301" value="301">ID: E301; <strong>Finished</strong>; 2026-12-21 20:16 UTC; task AaKQY8rhKEsU7_AKKv46; step 2 of 7 · fix; attempt a1; commit <code>d235499cf82099813ea324665c5691f55914171a</code></li>
+<li id="event-E302" value="302">ID: E302; <strong>Finished</strong>; 2026-12-21 20:16 UTC; task AaKQY8rhKEsU7_AKKv46; step 3 of 7 · test; attempt a1</li>
+<li id="event-E303" value="303">ID: E303; <strong>Accepted</strong>; 2026-12-21 20:16 UTC; task AaKQY8rhKEsU7_AKKv46; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E304" value="304">ID: E304; <strong>Blocked</strong>; 2026-12-21 20:16 UTC; task AaKQY8rhKEsU7_AKKv46; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E305" value="305">ID: E305; <strong>Blocked</strong>; 2026-12-21 20:16 UTC; task AaKQY8rhKEsU7_AKKv46; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E306" value="306">ID: E306; <strong>Finished</strong>; 2026-12-21 20:16 UTC; task AaKQY8rhKEsU7_AKKv46; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E307" value="307">ID: E307; <strong>Started</strong>; 2026-12-21 20:21 UTC; task AaKQY8zQKEsU7_AKKv7d; attempt a1</li>
+<li id="event-E308" value="308">ID: E308; <strong>Finished</strong>; 2026-12-21 20:24 UTC; task AaKQY8zQKEsU7_AKKv7d; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E309" value="309">ID: E309; <strong>Finished</strong>; 2026-12-21 20:24 UTC; task AaKQY8zQKEsU7_AKKv7d; step 2 of 7 · fix; attempt a1; commit <code>e02fee12870b8629487000006d858d360e2bfd5e</code></li>
+<li id="event-E310" value="310">ID: E310; <strong>Finished</strong>; 2026-12-21 20:24 UTC; task AaKQY8zQKEsU7_AKKv7d; step 3 of 7 · test; attempt a1</li>
+<li id="event-E311" value="311">ID: E311; <strong>Accepted</strong>; 2026-12-21 20:24 UTC; task AaKQY8zQKEsU7_AKKv7d; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E312" value="312">ID: E312; <strong>Blocked</strong>; 2026-12-21 20:24 UTC; task AaKQY8zQKEsU7_AKKv7d; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E313" value="313">ID: E313; <strong>Blocked</strong>; 2026-12-21 20:24 UTC; task AaKQY8zQKEsU7_AKKv7d; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E314" value="314">ID: E314; <strong>Finished</strong>; 2026-12-21 20:24 UTC; task AaKQY8zQKEsU7_AKKv7d; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E315" value="315">ID: E315; <strong>Started</strong>; 2026-12-21 20:29 UTC; task AaKQY8qvKEsU7_AKKv4z; attempt a1</li>
+<li id="event-E316" value="316">ID: E316; <strong>Finished</strong>; 2026-12-21 20:31 UTC; task AaKQY8qvKEsU7_AKKv4z; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E317" value="317">ID: E317; <strong>Finished</strong>; 2026-12-21 20:31 UTC; task AaKQY8qvKEsU7_AKKv4z; step 2 of 7 · fix; attempt a1; commit <code>592707e618f1d927afb342b804458fb4f70442b6</code></li>
+<li id="event-E318" value="318">ID: E318; <strong>Finished</strong>; 2026-12-21 20:31 UTC; task AaKQY8qvKEsU7_AKKv4z; step 3 of 7 · test; attempt a1</li>
+<li id="event-E319" value="319">ID: E319; <strong>Accepted</strong>; 2026-12-21 20:31 UTC; task AaKQY8qvKEsU7_AKKv4z; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E320" value="320">ID: E320; <strong>Blocked</strong>; 2026-12-21 20:31 UTC; task AaKQY8qvKEsU7_AKKv4z; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E321" value="321">ID: E321; <strong>Blocked</strong>; 2026-12-21 20:31 UTC; task AaKQY8qvKEsU7_AKKv4z; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E322" value="322">ID: E322; <strong>Finished</strong>; 2026-12-21 20:31 UTC; task AaKQY8qvKEsU7_AKKv4z; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E323" value="323">ID: E323; <strong>Started</strong>; 2026-12-21 20:37 UTC; task AaKQY8zNKEsU7_AKKv7c; attempt a1</li>
+<li id="event-E324" value="324">ID: E324; <strong>Finished</strong>; 2026-12-21 20:39 UTC; task AaKQY8zNKEsU7_AKKv7c; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E325" value="325">ID: E325; <strong>Finished</strong>; 2026-12-21 20:39 UTC; task AaKQY8zNKEsU7_AKKv7c; step 2 of 7 · fix; attempt a1; commit <code>884f9ef742d55346357592640bf82c38952a5d8c</code></li>
+<li id="event-E326" value="326">ID: E326; <strong>Finished</strong>; 2026-12-21 20:39 UTC; task AaKQY8zNKEsU7_AKKv7c; step 3 of 7 · test; attempt a1</li>
+<li id="event-E327" value="327">ID: E327; <strong>Accepted</strong>; 2026-12-21 20:39 UTC; task AaKQY8zNKEsU7_AKKv7c; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E328" value="328">ID: E328; <strong>Blocked</strong>; 2026-12-21 20:39 UTC; task AaKQY8zNKEsU7_AKKv7c; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E329" value="329">ID: E329; <strong>Blocked</strong>; 2026-12-21 20:39 UTC; task AaKQY8zNKEsU7_AKKv7c; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E330" value="330">ID: E330; <strong>Finished</strong>; 2026-12-21 20:39 UTC; task AaKQY8zNKEsU7_AKKv7c; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E331" value="331">ID: E331; <strong>Started</strong>; 2026-12-21 20:45 UTC; task AaKQY8rIKEsU7_AKKv43; attempt a1</li>
+<li id="event-E332" value="332">ID: E332; <strong>Failed</strong>; 2026-12-21 20:45 UTC; task AaKQY8rIKEsU7_AKKv43; attempt a1</li>
+<li id="event-E333" value="333">ID: E333; <strong>Started</strong>; 2026-12-21 20:53 UTC; task AaKQY8uVKEsU7_AKKv5s; attempt a1</li>
+<li id="event-E334" value="334">ID: E334; <strong>Finished</strong>; 2026-12-21 20:55 UTC; task AaKQY8uVKEsU7_AKKv5s; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E335" value="335">ID: E335; <strong>Finished</strong>; 2026-12-21 20:55 UTC; task AaKQY8uVKEsU7_AKKv5s; step 2 of 7 · fix; attempt a1; commit <code>541cc438f898169f3b99d3902d46df877bdd314c</code></li>
+<li id="event-E336" value="336">ID: E336; <strong>Finished</strong>; 2026-12-21 20:55 UTC; task AaKQY8uVKEsU7_AKKv5s; step 3 of 7 · test; attempt a1</li>
+<li id="event-E337" value="337">ID: E337; <strong>Accepted</strong>; 2026-12-21 20:55 UTC; task AaKQY8uVKEsU7_AKKv5s; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E338" value="338">ID: E338; <strong>Blocked</strong>; 2026-12-21 20:55 UTC; task AaKQY8uVKEsU7_AKKv5s; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E339" value="339">ID: E339; <strong>Blocked</strong>; 2026-12-21 20:55 UTC; task AaKQY8uVKEsU7_AKKv5s; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E340" value="340">ID: E340; <strong>Finished</strong>; 2026-12-21 20:55 UTC; task AaKQY8uVKEsU7_AKKv5s; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E341" value="341">ID: E341; <strong>Started</strong>; 2026-12-21 21:00 UTC; task AaKQY8uUKEsU7_AKKv5p; attempt a1</li>
+<li id="event-E342" value="342">ID: E342; <strong>Finished</strong>; 2026-12-21 21:03 UTC; task AaKQY8uUKEsU7_AKKv5p; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E343" value="343">ID: E343; <strong>Finished</strong>; 2026-12-21 21:03 UTC; task AaKQY8uUKEsU7_AKKv5p; step 2 of 7 · fix; attempt a1; commit <code>2634f89ed79d92b2642fc8dbba022ab45da8817e</code></li>
+<li id="event-E344" value="344">ID: E344; <strong>Finished</strong>; 2026-12-21 21:03 UTC; task AaKQY8uUKEsU7_AKKv5p; step 3 of 7 · test; attempt a1</li>
+<li id="event-E345" value="345">ID: E345; <strong>Accepted</strong>; 2026-12-21 21:03 UTC; task AaKQY8uUKEsU7_AKKv5p; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E346" value="346">ID: E346; <strong>Blocked</strong>; 2026-12-21 21:03 UTC; task AaKQY8uUKEsU7_AKKv5p; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E347" value="347">ID: E347; <strong>Blocked</strong>; 2026-12-21 21:03 UTC; task AaKQY8uUKEsU7_AKKv5p; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E348" value="348">ID: E348; <strong>Finished</strong>; 2026-12-21 21:03 UTC; task AaKQY8uUKEsU7_AKKv5p; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E349" value="349">ID: E349; <strong>Started</strong>; 2026-12-21 21:08 UTC; task AaKQY8yyKEsU7_AKKv7O; attempt a1</li>
+<li id="event-E350" value="350">ID: E350; <strong>Finished</strong>; 2026-12-21 21:11 UTC; task AaKQY8yyKEsU7_AKKv7O; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E351" value="351">ID: E351; <strong>Finished</strong>; 2026-12-21 21:11 UTC; task AaKQY8yyKEsU7_AKKv7O; step 2 of 7 · fix; attempt a1; commit <code>d25310c0f0a9924c04f62c11e50c605173dccbd6</code></li>
+<li id="event-E352" value="352">ID: E352; <strong>Finished</strong>; 2026-12-21 21:11 UTC; task AaKQY8yyKEsU7_AKKv7O; step 3 of 7 · test; attempt a1</li>
+<li id="event-E353" value="353">ID: E353; <strong>Accepted</strong>; 2026-12-21 21:11 UTC; task AaKQY8yyKEsU7_AKKv7O; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E354" value="354">ID: E354; <strong>Blocked</strong>; 2026-12-21 21:11 UTC; task AaKQY8yyKEsU7_AKKv7O; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E355" value="355">ID: E355; <strong>Blocked</strong>; 2026-12-21 21:11 UTC; task AaKQY8yyKEsU7_AKKv7O; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E356" value="356">ID: E356; <strong>Finished</strong>; 2026-12-21 21:11 UTC; task AaKQY8yyKEsU7_AKKv7O; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E357" value="357">ID: E357; <strong>Started</strong>; 2026-12-21 21:16 UTC; task AaKQY8w7KEsU7_AKKv6t; attempt a1</li>
+<li id="event-E358" value="358">ID: E358; <strong>Finished</strong>; 2026-12-21 21:18 UTC; task AaKQY8w7KEsU7_AKKv6t; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E359" value="359">ID: E359; <strong>Finished</strong>; 2026-12-21 21:18 UTC; task AaKQY8w7KEsU7_AKKv6t; step 2 of 7 · fix; attempt a1; commit <code>83ad7b8aaf7caf2b48c5a5ec7aef64955ca6f7f2</code></li>
+<li id="event-E360" value="360">ID: E360; <strong>Finished</strong>; 2026-12-21 21:18 UTC; task AaKQY8w7KEsU7_AKKv6t; step 3 of 7 · test; attempt a1</li>
+<li id="event-E361" value="361">ID: E361; <strong>Accepted</strong>; 2026-12-21 21:18 UTC; task AaKQY8w7KEsU7_AKKv6t; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E362" value="362">ID: E362; <strong>Blocked</strong>; 2026-12-21 21:18 UTC; task AaKQY8w7KEsU7_AKKv6t; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E363" value="363">ID: E363; <strong>Blocked</strong>; 2026-12-21 21:18 UTC; task AaKQY8w7KEsU7_AKKv6t; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E364" value="364">ID: E364; <strong>Finished</strong>; 2026-12-21 21:18 UTC; task AaKQY8w7KEsU7_AKKv6t; step 7 of 7 · finalize; attempt a1</li>
+<li id="event-E365" value="365">ID: E365; <strong>Started</strong>; 2026-12-21 21:18 UTC; task AaKQY8xXKEsU7_AKKv6y; attempt a1</li>
+<li id="event-E366" value="366">ID: E366; <strong>Finished</strong>; 2026-12-21 21:21 UTC; task AaKQY8xXKEsU7_AKKv6y; step 1 of 7 · prepare; attempt a1; commit <code>59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87</code></li>
+<li id="event-E367" value="367">ID: E367; <strong>Finished</strong>; 2026-12-21 21:21 UTC; task AaKQY8xXKEsU7_AKKv6y; step 2 of 7 · fix; attempt a1; commit <code>79a6c87f777c6cc99a555172523564d8697112c6</code></li>
+<li id="event-E368" value="368">ID: E368; <strong>Finished</strong>; 2026-12-21 21:21 UTC; task AaKQY8xXKEsU7_AKKv6y; step 3 of 7 · test; attempt a1</li>
+<li id="event-E369" value="369">ID: E369; <strong>Accepted</strong>; 2026-12-21 21:21 UTC; task AaKQY8xXKEsU7_AKKv6y; step 4 of 7 · verify; attempt a1</li>
+<li id="event-E370" value="370">ID: E370; <strong>Blocked</strong>; 2026-12-21 21:21 UTC; task AaKQY8xXKEsU7_AKKv6y; step 5 of 7 · publish; attempt a1</li>
+<li id="event-E371" value="371">ID: E371; <strong>Blocked</strong>; 2026-12-21 21:21 UTC; task AaKQY8xXKEsU7_AKKv6y; step 6 of 7 · gate; attempt a1</li>
+<li id="event-E372" value="372">ID: E372; <strong>Finished</strong>; 2026-12-21 21:21 UTC; task AaKQY8xXKEsU7_AKKv6y; step 7 of 7 · finalize; attempt a1</li>
+</ol>
+</section>
+<section aria-labelledby="cost">
+<h2 id="cost">Cost</h2>
+<dl>
+<dt>Spent</dt><dd>$3.41</dd>
+<dt>Reserved open</dt><dd>$0.00</dd>
+<dt>Budget</dt><dd>$35.00</dd>
+</dl>
+</section>
+<section aria-labelledby="ask">
+<h2 id="ask">Ask this run</h2>
+<p>Ask Morning Call what happened in this run. Every answer names its evidence.</p>
+<pre><code>node --import tsx scripts/morning-call.ts serve runs/chrono-scoring</code></pre>
+<p><a href="../../docs/morning-call.md">How Morning Call works</a></p>
+</section>
+</main>
+</body>
+</html>
