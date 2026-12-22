@@ -24,14 +24,8 @@ test('M2 does not wait for pipes inherited by a deliberately orphaned process', 
   expect(proc.kill).toHaveBeenCalledExactlyOnceWith('SIGKILL');
 });
 
-// Run the actual drivers under coverage; they in turn exercise real child process recovery.
-test('M1 driver verifies exactly-once fixture work across a hard stop', async () => {
-  const log = vi.spyOn(console, 'log');
-  try {
-    await import('../scripts/plug-test.js');
-    expect(log).toHaveBeenCalledWith(expect.stringContaining('committed repairs=1'));
-  } finally { log.mockRestore(); }
-}, 45_000);
+// M1 runs in a separate test file so its console spy cannot overlap this one
+// if Vitest times out one of the subprocess drills before the import settles.
 
 test('M2 driver verifies abandoned group cleanup and revision-preserving retries', async () => {
   const log = vi.spyOn(console, 'log');
