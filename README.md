@@ -184,9 +184,9 @@ The qualifying shift `chrono-scoring` opened on the VM at **2026-12-21 15:16:30 
 | Findings | 46 repaired, tested (769/769 Chrono tests) and accepted by both reviewers; 2 failed with a recorded reason |
 | Failures | `IDMonthNameMiddleEndianParser.ts`: Tirion's model response hit the 2,000-token completion limit. `NLSlashMonthFormatParser.ts`: Tirion's edit did not match the single allow-listed change, so the allow-list refused it before testing. |
 | Restarts | 0 |
-| Cost | $3.41 for 340 Azure OpenAI requests, no open reservation, $35.00 ceiling |
+| Cost | $3.41 for 341 Azure OpenAI requests (340 before the morning report agent was called), no open reservation, $35.00 ceiling |
 | Evidence | [`runs/chrono-scoring/`](runs/chrono-scoring/): `summary.json`, `events.jsonl`, [morning report](runs/chrono-scoring/morning-report.md) |
-| Morning report agent | Verbatim, in German: "Ein Mensch muss über die Fortsetzung oder Nacharbeit der beiden offenen Aufgaben entscheiden." It wrote "ein Grund ist nicht angegeben" for the two failures because the agent only saw the summary counts; the reasons are in the exported `failures`. |
+| Morning report agent | Verbatim, in German: "Ein Mensch muss über die Fortsetzung oder Nacharbeit der beiden offenen Aufgaben entscheiden." It wrote "ein Grund ist nicht angegeben" for the two failures because the failure reasons were missing from its input; the reasons are in the exported `failures`. |
 
 ## Morning Call
 
@@ -227,21 +227,19 @@ The local server listens on `127.0.0.1`; speech recognition and speech output ar
 
 ## Tools and team
 
-- **Tirion** — primary product-code builder; session records and prompts are linked above.
+- **Tirion** — main build tool; session records and prompts are linked above.
 - **Omega 1.5.0** — orchestration and role handoffs.
 - **SonarQube Cloud** — findings and the Nightshift project quality gate.
 - **Azure OpenAI `gpt-5.6-luna`** — model used by the Chrono scoring adapter.
 - **Docker** — isolated candidate build and test environment.
-- **Other AI tools:** Claude Code is recorded as planning/review support in the session logs; any additional tools are TBD.
-
-Role assignments and member names are not recorded in the submission evidence; each role remains TBD.
+- **Other AI tools:** Claude Code wrote parts of the code (shift pacing, budget limits, the Omega triage, reviewer and reporter agents, restart handling), operated the Azure VM, exported the run and helped with planning, review and documentation. Codex was also used during development.
 
 | Team role | Person |
 | --- | --- |
-| Team lead | TBD |
-| Backend / shift workflow | TBD |
-| Frontend / morning report | TBD |
-| Morning Call | TBD |
+| Team lead | Edgar Baumann |
+| Backend / shift workflow | Edgar Baumann |
+| Frontend / morning report | Nils von Chossy |
+| Morning Call | Peter (Petertt1) |
 
 ## License
 
