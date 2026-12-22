@@ -2,6 +2,7 @@ import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
 import { FixtureWorker } from './m2.js';
 import type { ChronoFinding } from './chrono.js';
+import { ChronoRecoveryBlocked, ChronoRetryFailed } from './chrono-recovery.js';
 import { caseDir, claim, itemDir, load, save } from './state.js';
 import { runItem } from './workflow.js';
 
@@ -9,10 +10,10 @@ const minute = 60_000;
 export const fixtureQueue = ['fixture-1', 'fixture-2'] as const;
 export type Task = string;
 export type ShiftPlan = { mode: 'chrono-local' | 'chrono-azure' | 'chrono-azure-probe'; tasks: ChronoFinding[]; lateFrom?: number };
-const kinds = ['opened', 'resumed', 'task-started', 'task-completed', 'task-failed', 'heartbeat', 'idle-observation', 'closed'] as const;
+const kinds = ['opened', 'resumed', 'task-started', 'task-retried', 'task-completed', 'task-failed', 'heartbeat', 'idle-observation', 'closed'] as const;
 type Kind = typeof kinds[number];
 type BudgetReceipt = { limitCents: number; reservedCents: number; spentCents: number; requests: number };
-export type ShiftEvent = { kind: Kind; at: number; task?: Task; budget?: BudgetReceipt };
+export type ShiftEvent = { kind: Kind; at: number; task?: Task; budget?: BudgetReceipt; attempt?: 'a2'; reason?: string };
 const lateDelay = 360 * minute;
 const taskTime = 25 * minute;
 export const earlySlot = (plan: ShiftPlan, index: number) => Math.floor(index * lateDelay / plan.lateFrom!);
@@ -47,6 +48,7 @@ export function readShift(id: string): Journal | undefined {
   let active: Task | undefined;
   let cursor = 0;
   let closed = false;
+  const retried = new Set<Task>();
   for (const [index, e] of state.events.entries()) {
     if (!kinds.includes(e.kind) || !Number.isSafeInteger(e.at) || e.at < previous || closed || (index > 0 && e.kind === 'opened')) throw Error('Invalid shift event');
     previous = e.at;
@@ -56,9 +58,12 @@ export function readShift(id: string): Journal | undefined {
           (cursor < state.plan.lateFrom && e.at < state.events[0].at + earlySlot(state.plan, cursor)) ||
           state.deadline - e.at < taskTime)) throw Error('Task started outside its scoring window');
       active = e.task;
+    } else if (e.kind === 'task-retried') {
+      if (!active || active !== e.task || e.attempt !== 'a2' || retried.has(active)) throw Error('Invalid task retry');
+      retried.add(active);
     } else if (e.kind === 'task-failed') {
       if (!active || active !== e.task) throw Error('Invalid failed task');
-      if (state.plan?.lateFrom !== undefined) {
+      if (state.plan?.lateFrom !== undefined || state.plan?.mode === 'chrono-local') {
         active = undefined;
         cursor++;
       }
@@ -76,8 +81,9 @@ export function readShift(id: string): Journal | undefined {
 }
 
 export async function runShift(id: string, {
-  clock = wallClock, minutes = 450, work, plan, budget,
-}: { clock?: Clock; minutes?: number; work?: (dir: string, task: Task) => Promise<void>; plan?: ShiftPlan; budget?: () => BudgetReceipt } = {}) {
+  clock = wallClock, minutes = 450, work, plan, budget, beforeWork,
+}: { clock?: Clock; minutes?: number; work?: (dir: string, task: Task, recordRetry: () => void) => Promise<void>;
+  plan?: ShiftPlan; budget?: () => BudgetReceipt; beforeWork?: () => Promise<void> } = {}) {
   if (plan) {
     validateShiftPlan(plan);
     if (!work) throw Error('Chrono shift requires a worker');
@@ -92,14 +98,16 @@ export async function runShift(id: string, {
     const existing = readShift(id);
     if (existing && JSON.stringify(existing.plan) !== JSON.stringify(plan)) throw Error('Shift plan does not match the saved journal');
     if (existing?.events.at(-1)?.kind === 'closed') return;
+    await beforeWork?.();
     const started = clock.now();
     const state: Journal = existing ?? { id, deadline: started + minutes * minute, events: [], plan };
     const last = (kind: Kind) => state.events.filter(e => e.kind === kind).at(-1)?.at;
-    const append = (kind: Kind, task?: Task) => {
+    const append = (kind: Kind, task?: Task, reason?: string) => {
       const at = clock.now();
       if (!Number.isSafeInteger(at) || at < (state.events.at(-1)?.at ?? 0)) throw Error('Shift clock moved backwards');
-      const receipt = budget && ['opened', 'resumed', 'task-started', 'task-completed', 'task-failed', 'closed'].includes(kind) ? budget() : undefined;
-      state.events.push({ kind, at, ...(task === undefined ? {} : { task }), ...(receipt ? { budget: receipt } : {}) });
+      const receipt = budget && ['opened', 'resumed', 'task-started', 'task-retried', 'task-completed', 'task-failed', 'closed'].includes(kind) ? budget() : undefined;
+      state.events.push({ kind, at, ...(task === undefined ? {} : { task }), ...(receipt ? { budget: receipt } : {}),
+        ...(kind === 'task-retried' ? { attempt: 'a2' as const } : {}), ...(reason ? { reason } : {}) });
       save(journalPath(id), state);
     };
     append(existing ? 'resumed' : 'opened');
@@ -118,12 +126,17 @@ export async function runShift(id: string, {
     for (const [index, task] of shiftTasks(state.plan).entries()) {
       if (state.events.some(e => (e.kind === 'task-completed' || e.kind === 'task-failed') && e.task === task)) continue;
       if (state.plan?.lateFrom !== undefined) await observeUntil(Math.min(opened + (index >= state.plan.lateFrom ? lateDelay : earlySlot(state.plan, index)), state.deadline));
-      if (clock.now() >= state.deadline || (state.plan?.lateFrom !== undefined && state.deadline - clock.now() < taskTime)) break;
-      if (!state.events.some(e => e.kind === 'task-started' && e.task === task)) append('task-started', task);
-      try { await execute(itemDir(dir, task), task); }
-      catch (error) {
-        if (state.plan?.lateFrom === undefined) throw error;
-        append('task-failed', task);
+      const active = state.events.some(e => e.kind === 'task-started' && e.task === task);
+      if (clock.now() >= state.deadline || (!active && state.plan?.lateFrom !== undefined && state.deadline - clock.now() < taskTime)) break;
+      if (!active) append('task-started', task);
+      try {
+        await execute(itemDir(dir, task), task, () => {
+          if (!state.events.some(e => e.kind === 'task-retried' && e.task === task)) append('task-retried', task);
+        });
+      } catch (error) {
+        const terminalRetry = error instanceof ChronoRetryFailed;
+        if (error instanceof ChronoRecoveryBlocked || (state.plan?.lateFrom === undefined && !(state.plan?.mode === 'chrono-local' && terminalRetry))) throw error;
+        append('task-failed', task, terminalRetry ? error.message : undefined);
         console.error(`task ${task} failed: ${error instanceof Error ? error.message : String(error)}`);
         continue;
       }
@@ -131,7 +144,7 @@ export async function runShift(id: string, {
       if (clock.now() >= heartbeatAfter() && clock.now() < state.deadline) append('heartbeat');
     }
     // A successful rehearsal ends with the third result; it is not an overnight run.
-    if (endsAfterQueue(state.plan) && state.events.filter(e => e.kind === 'task-completed').length === shiftTasks(state.plan).length) {
+    if (endsAfterQueue(state.plan) && state.events.filter(e => e.kind === 'task-completed' || e.kind === 'task-failed').length === shiftTasks(state.plan).length) {
       append('closed');
       return;
     }

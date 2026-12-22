@@ -48,8 +48,10 @@ function failedTaskEvents(
   item: string,
   task: string,
   makeEvent: (step: Step | null, state: string, revision: string | null, omegaId: string) => { event_id: string },
+  recordedReason?: string,
 ) {
   const evidence = failureEvidence(item);
+  if (recordedReason) evidence.error = recordedReason;
   const rejectionPrefix = 'Candidate rejected (reject:';
   const rejectedAgent = evidence.error.startsWith(rejectionPrefix) && evidence.error.endsWith(')')
     ? evidence.error.slice(rejectionPrefix.length, -1)
@@ -104,7 +106,8 @@ function projectEvents(dir: string, shift: Journal) {
   let restarts = 0;
   const counts = { proposed: 0, checked: 0, verified: 0 };
   const local = shift.plan?.mode === 'chrono-local';
-  for (const entry of shift.events) {
+  const retried = new Set<string>();
+  for (const [index, entry] of shift.events.entries()) {
     const resumed = entry.kind === 'resumed';
     if (resumed) restarts++;
     // Tasks are serial: the first uncompleted start is either active or next.
@@ -114,10 +117,18 @@ function projectEvents(dir: string, shift: Journal) {
       event_id: `E${events.length + 1}`, timestamp: timestamp(entry.at), elapsed_ms: entry.at - started,
       shift_id: id, run_id: id, task_id: task, omega_run_id: omegaId, previous_omega_run_id: null,
       process_change: resumed, stage: step ? 'checkpoint' : 'task', step: step ? steps.indexOf(step) + 1 : null,
-      step_name: step, outcome: state, attempt: 'a1', checkpoint: step, revision, evidence: null,
+      step_name: step, outcome: state, attempt: retried.has(task) && step !== 'prepare' ? 'a2' : 'a1', checkpoint: step, revision, evidence: null,
     });
     if (resumed || entry.kind === 'task-started') {
-      events.push(event(null, 'started', null, ''));
+      const retryFollows = resumed && shift.events[index + 1]?.kind === 'task-retried' && shift.events[index + 1]?.task === task;
+      events.push(event(retryFollows ? 'fix' : null, 'started', null, ''));
+      continue;
+    }
+    if (entry.kind === 'task-retried') {
+      const prepared = outcome(itemDir(dir, task), 'prepare');
+      if (isRevision(prepared)) events.push(event('prepare', 'reused', prepared, ''));
+      retried.add(task);
+      events.push(event('fix', 'started', null, ''));
       continue;
     }
     if (entry.kind === 'task-failed') {
@@ -125,7 +136,7 @@ function projectEvents(dir: string, shift: Journal) {
         const projected = event(step, state, revision, omegaId);
         events.push(projected);
         return projected;
-      });
+      }, entry.reason);
       failures.push(failure.failure);
       completed++;
       continue;

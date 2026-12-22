@@ -114,7 +114,7 @@ export class LocalAzureAdapter {
 }
 
 export async function startAzureReplacement(adapter: LocalAzureAdapter | undefined, mode: 'reply' | 'chrono-repair' = 'reply',
-  edit?: { path: string; line: number; search: string; replace: string }): Promise<AzureReplacement> {
+  edit?: { path: string; line: number; search: string; replace: string }, beforeReply?: (request: number) => Promise<void>): Promise<AzureReplacement> {
   let count = 0;
   const requestLog: string[] = [];
   const server: Server = createServer(async (request: IncomingMessage, response: ServerResponse) => {
@@ -139,6 +139,7 @@ export async function startAzureReplacement(adapter: LocalAzureAdapter | undefin
           ...(edit ? { start_line: edit.line } : {}), search: edit?.search ?? 'return parseInt(text);',
           replace: edit?.replace ?? 'return Number.parseInt(text);' }] };
       count++;
+      await beforeReply?.(count);
       requestLog.push(`${request.method} ${request.url} model=${model} ${adapter ? 'adapter=accepted' : 'replacement=served'}${tool ? ` tool=${tool}` : ''}`);
       response.writeHead(200, { 'content-type': 'application/json' });
       response.end(JSON.stringify({
