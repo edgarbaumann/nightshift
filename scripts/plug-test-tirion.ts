@@ -16,9 +16,8 @@ const marker = 'Tirion is in fix; the local model has received its final request
 const git = (cwd: string, ...args: string[]) => execFileSync('/usr/bin/git', ['-C', cwd, ...args], {
   encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 5_000,
 }).trim();
-const deadline = Date.now() + 52_000;
 
-function runChild(id: string, executable: string, interrupt: boolean) {
+function runChild(id: string, executable: string, interrupt: boolean, deadline: number) {
   return new Promise<string>((resolveRun, reject) => {
     const child = spawn(process.execPath, ['--import', 'tsx', fileURLToPath(import.meta.url),
       '--child', id, executable, ...(interrupt ? ['--interrupt'] : [])], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -40,7 +39,8 @@ function runChild(id: string, executable: string, interrupt: boolean) {
   });
 }
 
-async function runDrill() {
+export async function runDrill() {
+  const deadline = Date.now() + 52_000;
   let executable: string;
   try {
     executable = resolve(process.env.NIGHTSHIFT_TIRION || execFileSync('/bin/sh', ['-c', 'command -v tirion'], { encoding: 'utf8' }).trim());
@@ -55,11 +55,11 @@ async function runDrill() {
   const item = itemDir(caseDir(id), task);
   console.log('Offline drill: real Tirion, loopback model, no Azure or Docker.');
   try {
-    const first = await runChild(id, executable, true);
+    const first = await runChild(id, executable, true, deadline);
     console.log('SIGKILL during fix. Restarting the same shift and task from the saved checkpoint.');
     assert.equal(outcome(item, 'fix'), undefined);
     assert.equal(outcome(item, 'prepare'), chronoBase);
-    const resumed = await runChild(id, executable, false);
+    const resumed = await runChild(id, executable, false, deadline);
     const journal = readShift(id)!;
     const revision = outcome(item, 'fix');
     assert.match(revision ?? '', /^[a-f0-9]{40}$/);
