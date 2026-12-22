@@ -29,10 +29,11 @@ describe('Morning Call on a real rehearsal export', () => {
   });
 
   it('never reports the blocked gate as passed', () => {
-    expect(answerQuestion(evidence(), 'Did the quality gate pass?').text).toBe(
-      'Drill (test run): Task AaKQY8sqKEsU7_AKKv5O: quality gate not run, blocked (E7). ' +
-      'Task AaKQY8soKEsU7_AKKv5K: quality gate not run, blocked (E15). Task AaKQY8zRKEsU7_AKKv7u: quality gate not run, blocked (E23).',
-    );
+    expect(answerQuestion(evidence(), 'Did the quality gate pass?')).toMatchObject({
+      known: true,
+      text: 'Drill (test run): 3 tasks: quality gate not run, blocked.',
+      sources: ['E7', 'E15', 'E23'],
+    });
   });
 
   it('says what the export does not know', () => {
