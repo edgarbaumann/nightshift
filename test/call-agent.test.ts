@@ -47,10 +47,11 @@ describe('searchEvidence (Omega memory, no model)', () => {
     expect(hits.every((hit) => hit.score > 0)).toBe(true);
   });
 
-  it('searches event lines and the next action', async () => {
+  it('searches event lines and points to the next action without quoting it', async () => {
     expect((await searchEvidence(night(), 'omega-2 process restart')).map((hit) => hit.source)).toContain('E5');
-    const next = await searchEvidence(night(), 'review');
-    expect(next[0]).toMatchObject({ source: 'E8', text: 'Next action: Review the patch for task-1' });
+    const next = await searchEvidence(night(), 'recorded next action');
+    expect(next[0]).toMatchObject({ source: 'E8', text: 'Recorded next action is available under What should I do next?' });
+    expect(next.map(hit => hit.text).join(' ')).not.toContain('Review the patch for task-1');
   });
 
   it('respects the limit and returns nothing without evidence or question', async () => {

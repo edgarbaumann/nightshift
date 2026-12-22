@@ -15,7 +15,7 @@ export function planChronoQueue(input: unknown): ShiftPlan {
       source.findings.length < 3 || !source.findings.every(task => task?.rule === 'typescript:S7773' && ['OPEN', 'CONFIRMED'].includes(task.status))) {
     throw Error('Need at least three confirmed open S7773 findings for the Chrono fork (master)');
   }
-  if (source.findings.length * chronoMaxTaskCents > chronoLimitCents) throw Error('Queue exceeds the shared Azure budget at maximum cost');
+  if (source.findings.length * chronoMaxTaskCents + chronoRequestCents > chronoLimitCents) throw Error('Queue and reporter exceed the shared Azure budget at maximum cost');
   const tasks = source.findings.map(({ id, base, file, line, column, parser }) => ({ id, base, file, line, column, parser }));
   const plan: ShiftPlan = { mode: 'chrono-azure', tasks, lateFrom: tasks.length - 2 };
   validateShiftPlan(plan);

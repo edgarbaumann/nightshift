@@ -15,6 +15,15 @@ function runLabel({ summary }: RunEvidence): string {
   return 'Unknown run';
 }
 
+const visibleSources = 5;
+
+function briefingSources(sources: string[]): string {
+  const visible = escapeHtml(sources.slice(0, visibleSources).join(', ') || 'none');
+  const remaining = escapeHtml(sources.slice(visibleSources).join(', '));
+  const disclosure = remaining ? `<details><summary>Show all sources</summary><p>${remaining}</p></details>` : '';
+  return `<div class="muted" id="briefing-sources"><p>Sources: ${visible}</p>${disclosure}</div>`;
+}
+
 export function renderCallPage(evidence: RunEvidence, briefing: Briefing): string {
   const id = evidence.summary?.shift_id ?? evidence.events[0]?.shift_id;
   const shift = escapeHtml(typeof id === 'string' ? id : UNKNOWN);
@@ -40,7 +49,7 @@ export function renderCallPage(evidence: RunEvidence, briefing: Briefing): strin
     <section class="card" aria-label="Briefing">
       <p id="briefing">${escapeHtml(briefing.text)}</p>
       <button type="button" id="play" class="primary">Play briefing</button>
-      <p class="muted" id="briefing-sources">Sources: ${escapeHtml(briefing.sources.join(', ') || 'none')}</p>
+      ${briefingSources(briefing.sources)}
       <p class="muted" id="omega-eval">Omega eval: checking…</p>
     </section>
     <form id="ask-form">
@@ -67,6 +76,7 @@ const input = document.getElementById('question');
 const mic = document.getElementById('mic');
 const message = document.getElementById('status');
 const play = document.getElementById('play');
+const visibleSources = ${visibleSources};
 
 const synth = window.speechSynthesis;
 let currentSpeech;
@@ -94,11 +104,12 @@ function stopSpeaking() {
   synth.cancel();
 }
 
-function speak(text) {
+function speak(text, briefing = false) {
   if (!synth) return;
   stopSpeaking();
   const speech = new SpeechSynthesisUtterance(text);
   speech.lang = 'en-US';
+  if (briefing) speech.rate = 1.1;
   currentSpeech = speech;
   play.textContent = 'Stop speaking';
   play.setAttribute('aria-pressed', 'true');
@@ -118,7 +129,7 @@ if (!synth) {
 } else {
   play.addEventListener('click', () => {
     if (currentSpeech) stopSpeaking();
-    else speak(document.getElementById('briefing').textContent);
+    else speak(document.getElementById('briefing').textContent, true);
   });
 }
 
@@ -142,16 +153,23 @@ function element(tag, style, text) {
 function showAnswer(answer) {
   const card = element('li', 'card', '');
   const sources = element('div', 'row sources', answer.sources.length ? 'Sources:' : 'Sources: none');
-  for (const source of answer.sources) {
+  const extra = element('div', 'row sources', '');
+  for (const [index, source] of answer.sources.entries()) {
+    const group = index < visibleSources ? sources : extra;
     if (/^E\\d+$/.test(source)) {
       const button = element('button', 'source', source);
       button.type = 'button';
       button.dataset.question = 'What is ' + source + '?';
       bindQuestion(button);
-      sources.append(button);
+      group.append(button);
     } else {
-      sources.append(element('code', '', source));
+      group.append(element('code', '', source));
     }
+  }
+  if (extra.childElementCount) {
+    const disclosure = element('details', '', '');
+    disclosure.append(element('summary', '', 'Show all sources'), extra);
+    sources.append(disclosure);
   }
   const label = answer.known ? 'Backed by evidence' : 'Not in the evidence';
   card.append(element('p', 'heard', 'I heard: ' + answer.voice.transcript),
@@ -159,7 +177,7 @@ function showAnswer(answer) {
     element('span', answer.known ? 'pill backed' : 'pill unknown', label));
   document.getElementById('answers').prepend(card);
   card.scrollIntoView({ block: 'nearest' });
-  speak(answer.text);
+  if (answer.topic !== 'next_action') speak(answer.text);
 }
 
 form.addEventListener('submit', async (event) => {

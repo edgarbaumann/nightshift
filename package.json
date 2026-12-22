@@ -10,6 +10,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage --coverage.reporter=lcov",
     "plug-test": "tsx scripts/plug-test.ts",
+    "plug-test:tirion": "tsx scripts/plug-test-tirion.ts",
     "m2-drill": "tsx scripts/m2-drill.ts",
     "m2-probe": "tsx scripts/m2-probe.ts",
     "check:secrets": "tsx scripts/check-secrets.ts"

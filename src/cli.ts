@@ -19,8 +19,8 @@ export async function runCli(args: string[]) {
   const [command, flag, id, drill, ...rest] = args;
   if (command === 'preflight') {
     if (flag !== '--id' || !id || drill !== undefined) throw Error('Usage: nightshift preflight --id <shift>');
-    const { plan, pending, worstCents, spentCents, limitCents } = preflightChronoShift(id, process.env.NIGHTSHIFT_TIRION);
-    console.log(JSON.stringify({ queued: plan.tasks.length, reservedForHourSix: plan.tasks.length - plan.lateFrom!, pending, worstCents, spentCents, limitCents }));
+    const { plan, pending, worstCents, spentCents, limitCents, retryHeadroomCents } = preflightChronoShift(id, process.env.NIGHTSHIFT_TIRION);
+    console.log(JSON.stringify({ queued: plan.tasks.length, reservedForHourSix: plan.tasks.length - plan.lateFrom!, pending, worstCents, spentCents, limitCents, retryHeadroomCents }));
     return;
   }
   if (command === 'export') {

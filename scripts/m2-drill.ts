@@ -5,30 +5,15 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { cleanEnv, reconcile } from '../src/m2-process.js';
 import { caseDir, itemDir, load, outcome } from '../src/state.js';
+import { readDrillChild } from './m2-child.js';
 
-function child(id: string, command: 'start' | 'run-one', drill?: 'fix' | 'test'): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const proc = spawn(process.execPath, ['--import', 'tsx', 'src/cli.ts', command, '--id', id, ...(drill ? [`--drill-${drill}`] : [])], {
-      env: cleanEnv, stdio: ['ignore', 'pipe', 'inherit'],
-    });
-    let output = '';
-    let killed = false;
-    let timedOut = false;
-    const timeout = setTimeout(() => { timedOut = true; proc.kill('SIGKILL'); }, 30_000);
-    proc.stdout.on('data', (data) => {
-      output += String(data);
-      if (drill && !killed && output.includes(`m2: ${drill} in flight\n`)) killed = proc.kill('SIGKILL');
-    });
-    proc.once('error', (error) => { clearTimeout(timeout); reject(error); });
-    proc.once('exit', (code, signal) => {
-      // Orphaned subprocesses may still have pipes open: wait for exit, not pipe closure.
-      clearTimeout(timeout);
-      proc.stdout.destroy();
-      process.stdout.write(output);
-      if (!timedOut && (drill ? killed && signal === 'SIGKILL' : code === 0)) resolve(output);
-      else reject(Error(`Child failed: code=${code} signal=${signal} timeout=${timedOut}`));
-    });
+async function child(id: string, command: 'start' | 'run-one', drill?: 'fix' | 'test'): Promise<string> {
+  const proc = spawn(process.execPath, ['--import', 'tsx', 'src/cli.ts', command, '--id', id, ...(drill ? [`--drill-${drill}`] : [])], {
+    env: cleanEnv, stdio: ['ignore', 'pipe', 'inherit'],
   });
+  const output = await readDrillChild(proc, drill);
+  process.stdout.write(output);
+  return output;
 }
 
 for (const phase of ['fix', 'test'] as const) {

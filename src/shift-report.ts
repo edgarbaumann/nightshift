@@ -23,16 +23,19 @@ export function morningReport(id: string): string {
     const label = shift.plan ? `${task} · \`${shift.plan.tasks[index].file}\`` : task;
     const completed = events.findIndex(e => e.kind === 'task-completed' && e.task === task);
     const started = events.findIndex(e => e.kind === 'task-started' && e.task === task);
+    const failed = events.findIndex(e => e.kind === 'task-failed' && e.task === task);
+    const failure = failed >= 0 ? `Fehlgeschlagen${events[failed].reason ? `: ${events[failed].reason}` : ''}` : undefined;
     if (azureDetails) {
       const item = itemDir(dir, task);
       const revision = started >= 0 ? outcome(item, 'fix') : undefined;
       const commit = revision && /^[a-f0-9]{40}$/.test(revision) ? revision : undefined;
       const docker = commit && outcome(item, 'test') === `passed:${commit}` ? 'Bestanden' : started >= 0 ? 'Nicht bestätigt' : 'Nicht ausgeführt';
-      const result = completed >= 0 ? 'Abgeschlossen' : started >= 0 ? 'Offen, begonnen' : 'Nicht begonnen';
-      const evidence = completed >= 0 ? completed : started;
+      const result = failure ?? (completed >= 0 ? 'Abgeschlossen' : started >= 0 ? 'Offen, begonnen' : 'Nicht begonnen');
+      const evidence = failed >= 0 ? failed : completed >= 0 ? completed : started;
       return `| ${label} | ${result} | ${commit ? `\`${commit}\`` : '—'} | ${docker} | ${evidence >= 0 ? `E${evidence + 1}` : '—'} |`;
     }
     const result = shift.plan?.mode === 'chrono-local' ? 'Ersatzantworten und exakter Diff geprüft' : shift.plan ? 'Lokal geprüft (Azure-Modell)' : 'Ersatzprozess abgeschlossen';
+    if (failure) return `| ${label} | ${failure} | E${failed + 1} |`;
     if (completed >= 0) return `| ${label} | ${result} | E${completed + 1} |`;
     return started >= 0 ? `| ${label} | Offen, begonnen | E${started + 1} |` : `| ${label} | Nicht begonnen | — |`;
   });
@@ -55,6 +58,6 @@ export function morningReport(id: string): string {
       '| Aufgabe | Ergebnis | Commit | Docker-Build und Tests | Beleg |', '| --- | --- | --- | --- | --- |',
     ] : ['| Aufgabe | Ergebnis | Beleg |', '| --- | --- | --- |']), ...rows, '',
     '## Gespeicherte Ereignisse', '',
-    ...events.map((e, index) => `- E${index + 1} · ${iso(e.at)} · ${e.kind}${e.task ? ` · ${e.task}` : ''}${e.budget ? ` · ${usd(e.budget.spentCents)} verrechnet / ${usd(e.budget.reservedCents)} reserviert / ${e.budget.requests} Anfragen` : ''}`), '',
+    ...events.map((e, index) => `- E${index + 1} · ${iso(e.at)} · ${e.kind}${e.task ? ` · ${e.task}` : ''}${e.attempt ? ` · ${e.attempt}` : ''}${e.reason ? ` · ${e.reason}` : ''}${e.budget ? ` · ${usd(e.budget.spentCents)} verrechnet / ${usd(e.budget.reservedCents)} reserviert / ${e.budget.requests} Anfragen` : ''}`), '',
   ].join('\n');
 }

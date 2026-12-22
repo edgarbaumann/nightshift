@@ -29,12 +29,11 @@ describe('buildBriefing', () => {
       'Fixes: 0 confirmed, 1 proposed, 0 merged.',
       'Quality gate: 1 passed, 1 blocked, 0 failed.',
       'The process restarted once and reused 1 finished step instead of redoing it.',
-      'Your next step: Review the patch for task-1.',
-      'Ask me anything about the night.',
     ]);
+    expect(briefing.text).not.toContain('Review the patch for task-1');
     expect(briefing.text).toBe(briefing.sentences.join(' '));
     expect(briefing.words).toBe(briefing.text.split(/\s+/).length);
-    expect(briefing.words).toBeLessThanOrEqual(90);
+    expect(briefing.words).toBeLessThanOrEqual(60);
     expect(briefing.text).not.toMatch(/\bE\d+\b/);
   });
 
@@ -42,7 +41,7 @@ describe('buildBriefing', () => {
     const { sources } = buildBriefing(night());
     expect(sources).toEqual(expect.arrayContaining([
       'summary.kind', 'summary.duration_ms', 'summary.failures', 'E9', 'summary.confirmed_fixed', 'summary.proposed',
-      'summary.merged', 'E8', 'E10', 'summary.restarts', 'E6', 'summary.next_action',
+      'summary.merged', 'E8', 'E10', 'summary.restarts', 'E6',
     ]));
     expect(new Set(sources).size).toBe(sources.length);
   });
@@ -90,9 +89,9 @@ describe('buildBriefing', () => {
       summary: makeSummary({ restarts: 2, duration_ms: 3_660_000, failures: [{ event_id: 'E9', summary: long }] }), events,
     }));
     expect(briefing.sentences).toContain('It was a night run lasting 1 hour 1 minute.');
+    expect(briefing.sentences[2]).toBe(`One thing went wrong: ${long.split(' ').slice(0, 7).join(' ')}…`);
     expect(briefing.sentences).toContain('The process restarted 2 times and reused 2 finished steps instead of redoing them.');
-    expect(briefing.sentences[2]).toBe(`One thing went wrong: ${long.split(' ').slice(0, 15).join(' ')}…`);
-    expect(briefing.words).toBeLessThanOrEqual(90);
+    expect(briefing.words).toBeLessThanOrEqual(60);
   });
 });
 

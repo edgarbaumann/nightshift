@@ -60,5 +60,6 @@ test('the second reviewer and the morning reporter are their own Omega agents', 
     expect(await askAgent({ url: model.url, token: 't' }, reporterAgent, 'facts', [])).toBe('Reject');
     expect(JSON.stringify(model.seen[0].body.messages)).toContain('second, independent reviewer');
     expect(JSON.stringify(model.seen[1].body.messages)).toContain('morning note');
+    expect(JSON.stringify(model.seen[1].body.messages)).toContain('English');
   } finally { await model.close(); }
 });

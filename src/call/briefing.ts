@@ -1,7 +1,7 @@
 import { formatCount, isCount, MS_PER_MINUTE, UNKNOWN } from '../report/format.js';
 import type { ReportEvent, ReportSummary } from '../report/types.js';
 import type { RunEvidence } from './evidence.js';
-import { failingItems, gateResult, latestGates, quantity } from './facts.js';
+import { describeFailures, failingItems, gateResult, latestGates, quantity } from './facts.js';
 
 export type Briefing = { text: string; sentences: string[]; sources: string[]; words: number };
 
@@ -33,7 +33,7 @@ function problems(evidence: RunEvidence, sources: Set<string>): string {
   const lead = items.length === 1 ? 'One thing went wrong:' : `${items.length} things went wrong. First:`;
   const text = items[0].summary.trim();
   const words = text.split(/\s+/);
-  const detail = words.length > 15 ? words.slice(0, 15).join(' ') + '…' : endSentence(text);
+  const detail = words.length > 7 ? words.slice(0, 7).join(' ') + '…' : endSentence(text);
   return `${lead} ${detail}`;
 }
 
@@ -77,9 +77,54 @@ function recovery({ summary, events }: RunEvidence, sources: Set<string>): strin
   return `${lead} and reused ${quantity(reused.length, 'finished step')} instead of redoing ${pronoun}.`;
 }
 
+const maxWords = 60; // 30 seconds at the briefing's 120-word-per-minute target.
+const wordCount = (text: string) => text.split(/\s+/).length;
+
+function finish(sentences: string[], sources: Set<string>): Briefing {
+  const bounded: string[] = [];
+  let words = 0;
+  for (const sentence of sentences) {
+    const size = wordCount(sentence);
+    if (words + size > maxWords) break;
+    bounded.push(sentence);
+    words += size;
+  }
+  return { text: bounded.join(' '), sentences: bounded, sources: [...sources], words };
+}
+
+function completedOfflineRun(evidence: RunEvidence, sources: Set<string>): string[] | undefined {
+  const { summary, events } = evidence;
+  if (summary?.kind !== 'night' || evidence.unreadable > 0 || !isCount(summary.attempts) || !summary.attempts) return;
+  const ids = (step: string | null, outcome: string) => new Set(events.filter(event => !event.process_change &&
+    event.task_id && event.step_name === step && event.outcome === outcome).map(event => event.task_id));
+  const starts = ids(null, 'started');
+  const tested = ids('test', 'finished');
+  const accepted = ids('verify', 'accept');
+  const failed = ids(null, 'failed');
+  const blockedPublish = ids('publish', 'blocked');
+  const gates = latestGates(events);
+  const blockedGate = new Set(gates.filter(event => event.outcome === 'blocked').map(event => event.task_id));
+  if (starts.size !== summary.attempts || accepted.size !== summary.verified || summary.merged !== 0 ||
+      accepted.size === 0 || [...starts].some(task => Number(accepted.has(task)) + Number(failed.has(task)) !== 1) ||
+      accepted.size + failed.size !== starts.size || [...accepted].some(task => !tested.has(task) || !blockedPublish.has(task) || !blockedGate.has(task)) ||
+      events.some(event => event.step_name === 'publish' && event.outcome === 'finished') || gates.some(event => event.outcome !== 'blocked')) return;
+  sources.add('summary.attempts').add('summary.verified').add('summary.merged');
+  if (failed.size) sources.add('summary.failures');
+  const reasons = describeFailures(evidence).filter(item => events.some(event => event.event_id === item.event_id && event.step === null && event.outcome === 'failed'));
+  for (const reason of reasons) sources.add(reason.event_id);
+  for (const gate of gates) sources.add(gate.event_id);
+  return [
+    `${accepted.size} of ${starts.size} repairs tested and accepted, ${failed.size} failed.`,
+    'No repairs were pushed, so the repair quality gate did not run.',
+    ...reasons.map(reason => endSentence(reason.summary)),
+  ];
+}
+
 export function buildBriefing(evidence: RunEvidence): Briefing {
   const { summary, events } = evidence;
   const sources = new Set<string>();
+  const offline = completedOfflineRun(evidence, sources);
+  if (offline) return finish(offline, sources);
   const sentences = [
     'Good morning, this is the night shift.',
     introduction(summary, sources),
@@ -89,13 +134,6 @@ export function buildBriefing(evidence: RunEvidence): Briefing {
   sentences.push(qualityGate(events, sources));
   const restart = recovery(evidence, sources);
   if (restart) sentences.push(restart);
-  const action = summary?.next_action;
-  if (typeof action?.text === 'string' && action.text.trim()) {
-    sentences.push(`Your next step: ${endSentence(action.text)}`);
-    sources.add('summary.next_action');
-    if (typeof action.event_id === 'string' && action.event_id) sources.add(action.event_id);
-  }
   sentences.push('Ask me anything about the night.');
-  const text = sentences.join(' ');
-  return { text, sentences, sources: [...sources], words: text.split(/\s+/).length };
+  return finish(sentences, sources);
 }

@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { chronoShiftFindings } from '../src/chrono-shift.js';
 import { runCli } from '../src/cli.js';
 import { checkRunDirectory, writeMorningReport } from '../src/report/index.js';
-import { exportShift } from '../src/shift-export.js';
+import { chronoReporterInput, exportShift } from '../src/shift-export.js';
 import { runShift } from '../src/shift.js';
 import { caseDir, save } from '../src/state.js';
 
@@ -262,6 +262,9 @@ test('export includes a failed task and its checkpoint error in summary.failures
   const reason = 'Docker test failed: expected output was missing';
   try {
     seedFailedShift(id, reason);
+    const input = JSON.parse(chronoReporterInput(id));
+    expect(input.failures).toEqual([{ event_id: expect.stringMatching(/^E\d+$/), summary: `Task ${failedTask}: ${reason}` }]);
+    expect(input).toMatchObject({ repairsPublished: false, confirmedFixed: 0 });
     exportShift(id);
     const events = readFileSync(join(target, 'events.jsonl'), 'utf8').trimEnd().split('\n').map(line => JSON.parse(line));
     const failure = events.at(-1);

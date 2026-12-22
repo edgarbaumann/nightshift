@@ -1,12 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { cleanEnv, runChronoProcess } from './m2-process.js';
+import { cleanEnv, reconcile, runChronoProcess } from './m2-process.js';
+import { chronoRepairDirectory, recoverChronoFix } from './chrono-recovery.js';
 import { LocalAzureAdapter, startAzureReplacement } from './azure-local.js';
 import { startChronoForwarder } from './chrono-forwarder.js';
 import { hostTool } from './host-tools.js';
 import { askAgent, reviewAgent, reviewInput, skepticAgent, triageAgent, triageInput } from './omega-agents.js';
-import { save } from './state.js';
+import { load, save } from './state.js';
 import type { Worker } from './workflow.js';
 
 export const chronoIssue = 'AaKQY8sqKEsU7_AKKv5O';
@@ -52,11 +53,14 @@ export class ChronoWorker implements Worker {
   private readonly repo: string;
   private readonly dir: string;
   private readonly source = resolve('../chrono');
+  private retryPath?: string;
+  private recoveredRevision?: string;
   constructor(dir: string, private readonly executable?: string,
     private readonly liveTransport?: (adapter: LocalAzureAdapter) => ReturnType<typeof startChronoForwarder>,
     private readonly finding: ChronoFinding = singleChronoFinding, private readonly budgetPath?: string,
-    private readonly diffOnlyRehearsal = false) {
+    private readonly diffOnlyRehearsal = false, private readonly beforeLocalReply?: (request: number) => Promise<void>) {
     if (diffOnlyRehearsal && liveTransport) throw Error('Live Chrono requires Docker tests');
+    if (beforeLocalReply && !diffOnlyRehearsal) throw Error('Reply hook is only available to the offline Chrono rehearsal');
     this.dir = resolve(dir);
     this.repo = join(this.dir, 'chrono');
   }
@@ -67,9 +71,34 @@ export class ChronoWorker implements Worker {
         GIT_COMMITTER_NAME: 'Nightshift Local', GIT_COMMITTER_EMAIL: 'local@invalid' }, encoding: 'utf8',
     });
   }
-  async prepare() {
-    if (!existsSync(join(this.repo, '.git'))) this.git(this.dir, 'clone', '--no-local', '--no-tags', '--revision', this.finding.base, '--', this.source, this.repo);
+  private clonePinned() {
+    if (!existsSync(join(this.repo, '.git'))) this.git(this.dir, 'clone', '--quiet', '--no-local', '--no-tags', '--revision', this.finding.base, '--', this.source, this.repo);
     if (this.git(this.repo, 'rev-parse', 'HEAD').trim() !== this.finding.base) throw Error('Wrong Chrono basis');
+  }
+  async recoverFix(allow: () => void, record: () => void) {
+    this.retryPath = await recoverChronoFix(this.dir, {
+      stop: reconcile, allow, record,
+      reuse: (attempt) => {
+        // A crash after git commit but before fix.outcome does not require another commit.
+        if (load<{ outcome?: { status?: string } }>(join(attempt, 'result.json'))?.outcome?.status !== 'completed' ||
+            !existsSync(join(this.repo, '.git'))) return false;
+        const revision = this.git(this.repo, 'rev-parse', 'HEAD').trim();
+        if (revision === this.finding.base) return false;
+        this.validateCandidate(revision);
+        if (this.git(this.repo, 'log', '-1', '--format=%s').trim() !== `Repair ${this.finding.id} locally`) return false;
+        this.recoveredRevision = revision;
+        return true;
+      },
+      reset: () => {
+        const archived = join(this.dir, chronoRepairDirectory, 'interrupted-chrono');
+        if (!existsSync(archived)) renameSync(this.repo, archived);
+        this.clonePinned();
+        if (this.git(this.repo, 'status', '--porcelain=v1', '--untracked-files=all', '--ignored')) throw Error('Dirty Chrono basis');
+      },
+    });
+  }
+  async prepare() {
+    this.clonePinned();
     if (this.liveTransport && this.finding !== singleChronoFinding) {
       const lines = this.git(this.repo, 'show', `${this.finding.base}:${this.finding.file}`).split('\n');
       const snippet = lines.slice(Math.max(0, this.finding.line - 8), this.finding.line + 4).join('\n');
@@ -97,13 +126,14 @@ export class ChronoWorker implements Worker {
     if (status !== ` M ${this.finding.file}\n` || candidate !== chronoEdit(original, this.finding).candidate) throw Error('Chrono diff is outside the allowlist');
   }
   async fix() {
-    const attempt = join(this.dir, 'repair-process');
-    mkdirSync(attempt, { mode: 0o700 }); // Refuse ambiguous replay; never launch another model call for this attempt.
+    if (this.recoveredRevision) return this.recoveredRevision;
+    const attempt = this.retryPath ?? join(this.dir, chronoRepairDirectory);
+    mkdirSync(attempt, { mode: 0o700 }); // An attempt directory is never reused for another child.
     const { id, base, file, line, parser } = this.finding;
     const original = this.git(this.repo, 'show', `${base}:${file}`);
     const adapter = this.executable ? new LocalAzureAdapter(this.budgetPath ?? join(attempt, 'azure-budget.json')) : undefined;
     const edit = this.finding === singleChronoFinding ? undefined : { path: file, line, ...chronoEdit(original, this.finding) };
-    const replacement = adapter && !this.liveTransport ? await startAzureReplacement(undefined, 'chrono-repair', edit) : undefined;
+    const replacement = adapter && !this.liveTransport ? await startAzureReplacement(undefined, 'chrono-repair', edit, this.beforeLocalReply) : undefined;
     let forwarder: Awaited<ReturnType<typeof startChronoForwarder>> | undefined;
     try {
       if (adapter && this.liveTransport) forwarder = await this.liveTransport(adapter);
@@ -131,13 +161,16 @@ export class ChronoWorker implements Worker {
     this.git(this.repo, 'commit', '-qm', `Repair ${id} locally`);
     return this.git(this.repo, 'rev-parse', 'HEAD').trim();
   }
-  async test(revision: string) {
+  private validateCandidate(revision: string) {
     const { base, file } = this.finding;
     if (!/^[a-f0-9]{40}$/.test(revision) || this.git(this.repo, 'rev-parse', 'HEAD').trim() !== revision ||
         this.git(this.repo, 'rev-parse', 'HEAD^').trim() !== base ||
         this.git(this.repo, 'diff', '--name-only', base).trim() !== file ||
         this.git(this.repo, 'status', '--porcelain=v1', '--untracked-files=all', '--ignored')) throw Error('Chrono candidate changed');
     this.approve(this.git(this.repo, 'show', `${base}:${file}`), this.git(this.repo, 'show', `${revision}:${file}`), ` M ${file}\n`);
+  }
+  async test(revision: string) {
+    this.validateCandidate(revision);
     if (this.diffOnlyRehearsal) return `passed:${revision}`;
     const shell = 'set -o pipefail; tar --exclude=./.git -C /source -cf - . | tar -xf -; cmp /source/package-lock.json /deps/package-lock.json; cp -R /deps/node_modules /work/; npm run build; npm test -- --runInBand';
     execFileSync(hostTool('docker'), ['run', '--rm', '--pull=never', '--network=none', '--user=1000:1000', '--cap-drop=ALL',

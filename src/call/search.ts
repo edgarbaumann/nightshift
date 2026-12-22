@@ -31,7 +31,7 @@ function documents({ events, summary }: RunEvidence): EvidenceDocument[] {
   }
   const action = summary?.next_action;
   if (typeof action?.text === 'string' && action.text.trim()) {
-    docs.push({ source: action.event_id || 'summary.next_action', text: `Next action: ${action.text}` });
+    docs.push({ source: action.event_id || 'summary.next_action', text: 'Recorded next action is available under What should I do next?' });
   }
   return docs;
 }
