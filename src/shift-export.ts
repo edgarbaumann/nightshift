@@ -186,6 +186,22 @@ function gapsOf(journal: ShiftEvent[], events: { event_id: string; timestamp: st
   return gaps;
 }
 
+export function chronoReporterInput(id: string): string {
+  const shift = readShift(id);
+  if (!shift || shift.events.at(-1)?.kind !== 'closed') throw Error('Only finalized shifts have reporter input');
+  const dir = caseDir(id);
+  const { attempts, checked, verified, failures, restarts } = projectEvents(dir, shift);
+  const budgetPath = join(dir, 'azure-budget.json');
+  const budget = existsSync(budgetPath) ? new LocalAzureAdapter(budgetPath).snapshot() : null;
+  return JSON.stringify({
+    attempts, tested: checked, verified, failures, restarts,
+    repairsPublished: false, repairGateRan: false, confirmedFixed: 0,
+    costUsd: budget ? budget.spentCents / 100 : null,
+    requestsBeforeReport: budget?.requests ?? null,
+    reservedUsd: budget ? budget.reservedCents / 100 : null,
+  });
+}
+
 export function exportShift(id: string): string {
   const dir = caseDir(id);
   const shift = readShift(id);

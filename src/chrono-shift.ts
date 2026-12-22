@@ -7,7 +7,7 @@ import { chronoAzureMaxRequests, LocalAzureAdapter } from './azure-local.js';
 import { assertRetryBudget, chronoRepairDirectory } from './chrono-recovery.js';
 import { checkChronoQueue, chronoLimitCents, chronoMaxTaskCents, chronoRequestCents, planChronoQueue } from './chrono-queue.js';
 import { askAgent, reporterAgent } from './omega-agents.js';
-import { morningReport } from './shift-report.js';
+import { chronoReporterInput } from './shift-export.js';
 import { hostTool } from './host-tools.js';
 import { caseDir, itemDir, load, outcome, save } from './state.js';
 import { readShift, runShift, type Clock, type ShiftPlan } from './shift.js';
@@ -110,7 +110,7 @@ export async function runChronoShift(id: string, {
   if (budget && !existsSync(summary) && readShift(id)?.events.at(-1)?.kind === 'closed') {
     const forwarder = await startLiveChronoAzure(budget);
     try {
-      const text = await askAgent({ url: `${forwarder.url}/openai/v1`, token: forwarder.token }, reporterAgent, morningReport(id), []);
+      const text = await askAgent({ url: `${forwarder.url}/openai/v1`, token: forwarder.token }, reporterAgent, chronoReporterInput(id), []);
       save(summary, { agent: reporterAgent.id, text });
     } catch (error) {
       console.error(`morning reporter failed: ${error instanceof Error ? error.message : String(error)}`);

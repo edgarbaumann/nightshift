@@ -47,6 +47,27 @@ export function failingItems({ summary, events }: RunEvidence, describe = descri
   return [...items.values()];
 }
 
+export function describeFailures(evidence: RunEvidence): ReportFailure[] {
+  const numbers = taskNumbers(evidence.events);
+  const events = new Map(evidence.events.map(event => [event.event_id, event]));
+  return failingItems(evidence).map(item => {
+    const task = events.get(item.event_id)?.task_id;
+    const number = task && numbers.get(task);
+    const prefix = `Task ${task}:`;
+    if (!number || !item.summary.startsWith(prefix)) return item;
+    return { ...item, summary: `Task ${number}:${item.summary.slice(prefix.length)}` };
+  });
+}
+
+export function taskNumbers(events: ReportEvent[]): Map<string, number> {
+  const numbers = new Map<string, number>();
+  for (const event of events) {
+    if (event.process_change === true || !event.task_id || numbers.has(event.task_id)) continue;
+    numbers.set(event.task_id, numbers.size + 1);
+  }
+  return numbers;
+}
+
 export function failureLines(items: ReportFailure[]): string {
   return items.map((item) => `${item.summary} (${item.event_id}).`).join(' ');
 }

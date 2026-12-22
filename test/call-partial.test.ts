@@ -10,9 +10,9 @@ describe('Morning Call with partial evidence', () => {
   });
 
   it('cites an action without an event ID using only the summary', () => {
-    const summary = makeSummary({ next_action: { text: 'Review the patch', event_id: '' } });
+    const summary = makeSummary({ next_action: { text: 'Review the patch', event_id: '' }, failures: null });
     expect(answerTopic(night({ summary }), 'next_action')).toMatchObject({
-      text: 'Next action: Review the patch', sources: ['summary.next_action'],
+      text: 'Recorded next action (verbatim): “Review the patch”', sources: ['summary.next_action'],
     });
   });
 

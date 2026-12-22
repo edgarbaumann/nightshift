@@ -2,21 +2,14 @@ import { formatDuration, formatTimestamp, isCount, parseTimestamp, UNKNOWN } fro
 import type { EventOutcome, ReportEvent } from '../report/types.js';
 import type { Answer } from './answer.js';
 import type { RunEvidence } from './evidence.js';
-import { drillPrefix, gateResult, isPatch, missingEventLog } from './facts.js';
+import { drillPrefix, gateResult, isPatch, missingEventLog, taskNumbers } from './facts.js';
+
+export { taskNumbers } from './facts.js';
 
 const storyPattern = /\bwalk (me )?through\b|\btimeline\b|\bstory\b|\bstep by step\b|\bchronolog|\bhour by hour\b|\bder reihe nach\b|\bablauf\b|\berzähl/;
 
 export function isStoryQuestion(question: string): boolean {
   return storyPattern.test(question.trim().toLowerCase());
-}
-
-export function taskNumbers(events: ReportEvent[]): Map<string, number> {
-  const numbers = new Map<string, number>();
-  for (const event of events) {
-    if (event.process_change === true || !event.task_id || numbers.has(event.task_id)) continue;
-    numbers.set(event.task_id, numbers.size + 1);
-  }
-  return numbers;
 }
 
 const verbs = new Map<EventOutcome, string>([

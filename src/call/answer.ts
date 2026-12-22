@@ -8,7 +8,7 @@ import { crossCheckAnswer, isCrossCheckQuestion } from './crosscheck.js';
 import type { RunEvidence } from './evidence.js';
 import { eventIdIn, explainEvent, taskAnswer, taskIdIn } from './explain.js';
 import {
-  drillPrefix, failingItems, failureLines, gateLine, isPatch, latestGates, missingEventLog, quantity, reusedIds,
+  describeFailures, drillPrefix, failureLines, gateLine, gateResult, isPatch, latestGates, missingEventLog, quantity, reusedIds,
 } from './facts.js';
 import { checkPremise } from './premise.js';
 import { isQuietQuestion, quietAnswer } from './quiet.js';
@@ -127,7 +127,7 @@ function noRecordedFailures(evidence: RunEvidence): Reply {
 
 function failures(evidence: RunEvidence): Reply {
   const recorded = evidence.summary?.failures;
-  const items = failingItems(evidence);
+  const items = describeFailures(evidence);
   if (!items.length) return noRecordedFailures(evidence);
   const sources = items.map((item) => item.event_id);
   if (Array.isArray(recorded) && recorded.length) sources.unshift('summary.failures');
@@ -192,10 +192,19 @@ function recovery({ events, summary }: RunEvidence): Reply {
 
 function gate({ events }: RunEvidence): Reply {
   const gates = latestGates(events);
-  return {
-    text: gates.map(gateLine).join(' ') || 'No quality gate result in the evidence.',
-    sources: gates.map((event) => event.event_id),
-  };
+  const groups = new Map<string, ReportEvent[]>();
+  for (const event of gates) {
+    const key = gateResult(event.outcome);
+    const group = groups.get(key) ?? [];
+    group.push(event);
+    groups.set(key, group);
+  }
+  const details = [...groups.values()].map(group => {
+    if (group.length === 1) return gateLine(group[0]);
+    const result = gateResult(group[0].outcome);
+    return `${group.length} tasks: quality gate ${result === 'blocked' ? 'not run, blocked' : result}.`;
+  });
+  return { text: details.join(' ') || 'No quality gate result in the evidence.', sources: gates.map(event => event.event_id) };
 }
 
 function cost({ summary }: RunEvidence): Reply {
@@ -211,10 +220,12 @@ function cost({ summary }: RunEvidence): Reply {
 function nextAction({ summary }: RunEvidence): Reply {
   const action = summary?.next_action;
   if (!action?.text) return { text: 'No next action was recorded.', sources: [] };
-  const text = `Next action: ${action.text}`;
   const sources = ['summary.next_action'];
-  if (!action.event_id) return { text, sources };
-  return { text: `${text} (${action.event_id})`, sources: [...sources, action.event_id] };
+  if (action.event_id) sources.push(action.event_id);
+  const recorded = Array.isArray(summary?.failures) && summary.failures.length > 0;
+  if (recorded) sources.push('summary.failures');
+  const reason = recorded ? ' The recorded failure reasons are in summary.failures.' : '';
+  return { text: `Recorded next action (verbatim): “${action.text}”${reason}`, sources };
 }
 
 const replies: Record<Topic, (evidence: RunEvidence) => Reply> = {
