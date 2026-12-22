@@ -32,29 +32,42 @@ export function ownsGroup(record: Identity, current: Identity): boolean {
     current.pid === record.pid && current.pgid === record.pid && typeof record.start === 'string' && record.start === current.start;
 }
 
-function groupExists(pid: number): boolean {
-  try { process.kill(-pid, 0); return true; }
-  catch (error) { if (missing(error)) return false; throw error; }
+function groupExists(pgid: number): boolean {
+  try { process.kill(-pgid, 0); return true; }
+  catch (error) {
+    if (missing(error)) return false;
+    // EPERM is not evidence that the group is gone or that it belongs to us.
+    if ((error as NodeJS.ErrnoException).code === 'EPERM') return true;
+    throw error;
+  }
+}
+
+const groupWaitMs = 10_000;
+
+async function waitForGroupExit(pgid: number, waitMs: number): Promise<boolean> {
+  const intervalMs = 50;
+  for (let elapsed = 0; elapsed < waitMs; elapsed += intervalMs) {
+    if (!groupExists(pgid)) return true;
+    await setTimeout(intervalMs);
+  }
+  return !groupExists(pgid);
 }
 
 export async function reconcile(attempt: string) {
   const record = load<Identity>(join(attempt, 'pid.json'));
   if (!record || !Number.isSafeInteger(record.pid) || record.pid <= 1 || record.pgid !== record.pid) throw Error('Ambiguous process ownership');
   const current = identity(record.pid);
-  if (!current && !groupExists(record.pid)) return 'gone';
+  // The leader may exit before its children. Without it, only wait for the OS
+  // to report ESRCH; the recorded group ID alone never authorizes a signal.
+  if (!current && await waitForGroupExit(record.pgid, groupWaitMs)) return 'gone';
   if (!current || !ownsGroup(record, current)) throw Error('Stale group ownership not proven');
-  try { process.kill(-record.pid, 'SIGTERM'); } catch (error) { if (!missing(error)) throw error; }
-  for (let elapsed = 0; elapsed < 10_000; elapsed += 50) {
-    if (!groupExists(record.pid)) return 'stopped';
-    await setTimeout(50);
-  }
+  try { process.kill(-record.pgid, 'SIGTERM'); } catch (error) { if (!missing(error)) throw error; }
+  if (await waitForGroupExit(record.pgid, groupWaitMs)) return 'stopped';
   const again = identity(record.pid);
+  if (!again && await waitForGroupExit(record.pgid, groupWaitMs)) return 'stopped';
   if (!again || !ownsGroup(record, again)) throw Error('Group ownership lost during cleanup');
-  try { process.kill(-record.pid, 'SIGKILL'); } catch (error) { if (!missing(error)) throw error; }
-  for (let elapsed = 0; elapsed < 2_000; elapsed += 50) {
-    if (!groupExists(record.pid)) return 'stopped';
-    await setTimeout(50);
-  }
+  try { process.kill(-record.pgid, 'SIGKILL'); } catch (error) { if (!missing(error)) throw error; }
+  if (await waitForGroupExit(record.pgid, 2_000)) return 'stopped';
   throw Error('Stale group did not exit');
 }
 
