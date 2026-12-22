@@ -192,7 +192,7 @@ The qualifying shift `chrono-scoring` opened on the VM at **2026-12-21 15:16:30 
 | Restarts | 0 |
 | Cost | $3.41 for 341 Azure OpenAI requests (340 before the morning report agent was called), no open reservation, $35.00 ceiling |
 | Evidence | [`runs/chrono-scoring/`](runs/chrono-scoring/): `summary.json`, `events.jsonl`, [morning report](runs/chrono-scoring/morning-report.md) |
-| Morning report agent | Verbatim, in German: "Ein Mensch muss über die Fortsetzung oder Nacharbeit der beiden offenen Aufgaben entscheiden." It wrote "ein Grund ist nicht angegeben" for the two failures because the failure reasons were missing from its input; the reasons are in the exported `failures`. |
+| Morning report agent | Verbatim, in German: "Ein Mensch muss über die Fortsetzung oder Nacharbeit der beiden offenen Aufgaben entscheiden." (English: "A human must decide whether to continue or rework the two open tasks.") It wrote "ein Grund ist nicht angegeben" ("no reason is given") for the two failures because the failure reasons were missing from its input; the reasons are in the exported `failures`. |
 
 ## Morning Call
 
