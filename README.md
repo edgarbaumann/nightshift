@@ -169,23 +169,24 @@ node --import tsx scripts/morning-report.ts runs/chrono-scoring
 node --import tsx scripts/morning-report-md.ts runs/chrono-scoring > runs/chrono-scoring/morning-report.md
 ```
 
-`.nightshift/` contains private state and must not be published. `runs/<shift-id>/` is the sanitized evidence location; the export of the qualifying run is **TBD** until the shift closes.
+`.nightshift/` contains private state and must not be published. `runs/<shift-id>/` is the sanitized evidence location; the qualifying run is exported to [`runs/chrono-scoring/`](runs/chrono-scoring/).
 
 ## Night result
 
-The qualifying shift `chrono-scoring` opened on the VM at **2026-12-21 15:16:30 UTC** with a saved deadline of **22:46:30 UTC** (450 minutes). Fields marked **TBD** are filled from the reviewed export after the shift closes; examples and drills do not count as night evidence.
+The qualifying shift `chrono-scoring` opened on the VM at **2026-12-21 15:16:30 UTC** with a saved deadline of **22:46:30 UTC** (450 minutes) and closed on that deadline after one attempt. All values come from the reviewed export; examples and drills do not count as night evidence.
 
 | Field | Result |
 | --- | --- |
 | Start | 2026-12-21T15:16:30Z |
-| End | TBD (deadline 2026-12-21T22:46:30Z) |
-| Duration | TBD (planned 450 minutes) |
+| End | 2026-12-21T22:46:30Z |
+| Duration | 7 h 30 min, unattended, one process attempt |
 | Queue | 48 findings, two of them reserved for hour six |
-| Findings repaired / rejected / failed | TBD |
-| Restarts | TBD |
-| Cost | TBD |
-| Evidence | TBD — `runs/<shift-id>/` (link the finalized run here) |
-| Morning report excerpt | TBD — add a verbatim, evidence-backed excerpt after review |
+| Findings | 46 repaired, tested (769/769 Chrono tests) and accepted by both reviewers; 2 failed with a recorded reason |
+| Failures | `IDMonthNameMiddleEndianParser.ts`: Tirion's model response hit the 2,000-token completion limit. `NLSlashMonthFormatParser.ts`: Tirion's edit did not match the single allow-listed change, so the allow-list refused it before testing. |
+| Restarts | 0 |
+| Cost | $3.41 for 340 Azure OpenAI requests, no open reservation, $35.00 ceiling |
+| Evidence | [`runs/chrono-scoring/`](runs/chrono-scoring/): `summary.json`, `events.jsonl`, [morning report](runs/chrono-scoring/morning-report.md) |
+| Morning report agent | Verbatim, in German: "Ein Mensch muss über die Fortsetzung oder Nacharbeit der beiden offenen Aufgaben entscheiden." It wrote "ein Grund ist nicht angegeben" for the two failures because the agent only saw the summary counts; the reasons are in the exported `failures`. |
 
 ## Morning Call
 
@@ -205,16 +206,16 @@ The local server listens on `127.0.0.1`; speech recognition and speech output ar
 | Tirion-led build | Session history and prompts: [docs/tirion-sessions.md](docs/tirion-sessions.md), [docs/tirion-prompts/](docs/tirion-prompts/) |
 | Omega agents | `@future-agi/omega-*` 1.5.0 in `package.json`; roles in `src/omega-agents.ts` |
 | SonarQube Cloud gate | [Project overview](https://sonarcloud.io/project/overview?id=edgarbaumann_nightshift), analysed on every push to main by [`.github/workflows/sonar.yml`](.github/workflows/sonar.yml); gate status OK on main on 2026-12-21 (re-check on the submission commit) |
-| Six-hour unattended run | `chrono-scoring`, opened 2026-12-21T15:16:30Z with a 450-minute deadline; reviewed export: TBD (`runs/chrono-scoring/`) |
+| Six-hour unattended run | `chrono-scoring`, opened 2026-12-21T15:16:30Z with a 450-minute deadline; 7 h 30 min, closed 22:46:30Z; export in [`runs/chrono-scoring/`](runs/chrono-scoring/) |
 | Stop and restart | `scripts/night.sh`, durable shift state in `src/shift.ts`, and `npm run plug-test` fixture drill |
-| Run log | Exporter `src/shift-export.ts`; format and review notes in [runs/README.md](runs/README.md); real night log: TBD |
+| Run log | Exporter `src/shift-export.ts`; format and review notes in [runs/README.md](runs/README.md); real night log: [`runs/chrono-scoring/events.jsonl`](runs/chrono-scoring/events.jsonl) |
 | Demo video (maximum three minutes) | TBD — no reviewed video link is recorded in this repository |
 
 ## Honest limits and open evidence
 
 - The Chrono path creates only a local candidate commit. It does not push, open a PR, or merge into the target repository; `publish` and its target `gate` remain blocked offline.
 - A finding can be skipped or end as `task-failed` after an interrupted repair, failed test, or reviewer rejection. Such a result is not a confirmed fix.
-- The result, cost and restart evidence of the qualifying run and the video are **TBD** until the shift closes.
+- "Confirmed fixed" is 0 by design: the 46 accepted repairs exist as local candidate commits and were not pushed to the Chrono fork, so SonarQube has not re-analysed them. The video is **TBD**.
 - Several attempts on 2026-12-21 preceded the qualifying run and are not counted. Their private state is kept on the VM under `.nightshift/aborted-*` and `.nightshift/superseded-*`:
 
 | Attempt | What happened |
