@@ -50,7 +50,7 @@ The scoring shift lasts **450 minutes**. Early tasks are spread across the first
 
 ## Recovery and the plug test
 
-`src/workflow.ts` persists a checkpoint for each step. `scripts/night.sh` supervises a shift process and, after an unexpected stop, restarts the same command with the same shift ID. `src/shift.ts` reuses the saved deadline and skips completed or failed tasks. A repair interrupted inside Tirion is recorded as `task-failed` and is not launched again in that shift. Before continuing, the Azure adapter settles an abandoned open reservation as spent, so a crash cannot free budget for another request. If process ownership is ambiguous, cleanup stops rather than signalling an unproven process.
+`src/workflow.ts` persists a checkpoint for each step. `scripts/night.sh` supervises a shift process and, after an unexpected stop, restarts the same command with the same shift ID. `src/shift.ts` reuses the saved deadline and skips completed or failed tasks. If Tirion is interrupted in `fix`, Nightshift first reconciles the stale process group, keeps the interrupted attempt as evidence, and resets the isolated clone to the pinned base before retrying as `a2`. It does not replay `prepare` or completed tasks. A second interruption or insufficient retry headroom fails only that task; the shift continues. Open model reservations count as spent. If process ownership is ambiguous, recovery stops rather than signalling an unproven process.
 
 Try the deliberately separate local fixture drill:
 
@@ -58,15 +58,21 @@ Try the deliberately separate local fixture drill:
 npm run plug-test
 ```
 
-It kills the workflow child during a fixture task, starts a new child with the same ID, and checks that completed work is not repeated. This is a recovery test, not evidence of an unattended Chrono night.
+It kills the workflow child during a fixture task, starts a new child with the same ID, and checks that completed work is not repeated. To show the same recovery with a real Tirion binary and a local replacement model, run:
+
+```sh
+npm run plug-test:tirion
+```
+
+This drill needs an installed `tirion` (on `PATH` or set `NIGHTSHIFT_TIRION`) and a sibling `../chrono` clone with the pinned base commit. It uses neither Azure nor Docker. The output shows the SIGKILL, the same task resuming as `a2`, one `prepare` and exactly one repair commit. These drills are not evidence of an unattended Chrono night.
 
 ## Security and cost limits
 
 - Tirion is invoked with `--prompt-permission-mode fail-on-ask` and `--shell-sandbox required`. The process uses a private home and a loopback-only, budgeted model transport; the Azure key is retrieved by Azure CLI only when needed.
 - The candidate source and dependency volume are mounted read-only for Docker tests. The container runs with `--network=none`, a read-only root filesystem, dropped capabilities, and temporary writable filesystems.
 - `ChronoWorker` accepts only the expected change to the reported parser call in the reported file. No push or PR operation to the Chrono target exists in this path; the candidate commit stays in the local clone.
-- The code reserves at most **$0.06 per model request**. A finding allows up to eight Tirion requests plus three Omega-role requests: **$0.66 worst case per finding**. The scoring path initializes one shared **$35.00 shift ceiling** and includes a separate reporter reservation. The three-finding probe keeps the adapter's default **$2.00** ceiling.
-- In the probe and the scoring shift so far, a finding cost about **$0.07** in total (Tirion plus the three Omega roles).
+- The code reserves at most **$0.06 per model request**. A first attempt reserves up to eight Tirion requests plus three Omega-role requests (**$0.66**). Forty-eight first attempts and the reporter reserve **$31.74** within the unchanged **$35.00 shift ceiling**. A retry allows up to eight Tirion requests and can only use headroom left after covering all remaining first attempts, reviews and reporting. The three-finding probe keeps the adapter's default **$2.00** ceiling.
+- The completed qualifying shift averaged about **$0.07 per queued finding**, including the reporter request.
 
 ## Local quick start
 
@@ -173,7 +179,7 @@ node --import tsx scripts/morning-report-md.ts runs/chrono-scoring > runs/chrono
 
 ## Night result
 
-The qualifying shift `chrono-scoring` opened on the VM at **2026-12-21 15:16:30 UTC** with a saved deadline of **22:46:30 UTC** (450 minutes) and closed on that deadline after one attempt. All values come from the reviewed export; examples and drills do not count as night evidence.
+The qualifying shift `chrono-scoring` opened on the VM at **2026-12-21 15:16:30 UTC** with a saved deadline of **22:46:30 UTC** (450 minutes) and closed on that deadline after one attempt. It ran at commit `f85eb79` with **0 restarts**. The `a2` recovery improvement came later and was not part of the qualifying run. Run results come from the reviewed export; examples and drills do not count as night evidence.
 
 | Field | Result |
 | --- | --- |
@@ -203,11 +209,11 @@ The local server listens on `127.0.0.1`; speech recognition and speech output ar
 
 | Requirement | Repository evidence / status |
 | --- | --- |
-| Tirion-led build | Session history and prompts: [docs/tirion-sessions.md](docs/tirion-sessions.md), [docs/tirion-prompts/](docs/tirion-prompts/) |
+| Tirion-led build | Session history and prompts: [frontend sessions](docs/tirion-sessions.md), [backend sessions](docs/tirion-sessions-backend.md), [recorded prompts](docs/tirion-prompts/) |
 | Omega agents | `@future-agi/omega-*` 1.5.0 in `package.json`; roles in `src/omega-agents.ts` |
 | SonarQube Cloud gate | [Project overview](https://sonarcloud.io/project/overview?id=edgarbaumann_nightshift), analysed on every push to main by [`.github/workflows/sonar.yml`](.github/workflows/sonar.yml); gate status OK on main on 2026-12-21 (re-check on the submission commit) |
 | Six-hour unattended run | `chrono-scoring`, opened 2026-12-21T15:16:30Z with a 450-minute deadline; 7 h 30 min, closed 22:46:30Z; export in [`runs/chrono-scoring/`](runs/chrono-scoring/) |
-| Stop and restart | `scripts/night.sh`, durable shift state in `src/shift.ts`, and `npm run plug-test` fixture drill |
+| Stop and restart | `scripts/night.sh`, durable shift state in `src/shift.ts`, and the [fixture and real-Tirion drills](#recovery-and-the-plug-test) |
 | Run log | Exporter `src/shift-export.ts`; format and review notes in [runs/README.md](runs/README.md); real night log: [`runs/chrono-scoring/events.jsonl`](runs/chrono-scoring/events.jsonl) |
 | Demo video (maximum three minutes) | TBD — no reviewed video link is recorded in this repository |
 

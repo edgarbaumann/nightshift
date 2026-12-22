@@ -13,6 +13,13 @@
 - [ ] Submit the repo, gate, log and video evidence via the event project page and complete the feedback form.
 - [ ] Optional: star [Omega](https://github.com/future-agi/omega) for the draw. For the social prize, publish on both X and LinkedIn and add the links before the deadline.
 
+## Repository evidence
+
+- [Frontend Tirion sessions](tirion-sessions.md), [backend Tirion sessions](tirion-sessions-backend.md) and [recorded prompts](tirion-prompts/).
+- [Qualifying export](../runs/chrono-scoring/): 7 h 30 min on `f85eb79`, 46 of 48 local repairs tested and accepted, two failed, no pushes and no repair gate run. The run had zero restarts.
+- [Recovery drills](../README.md#recovery-and-the-plug-test): `npm run plug-test` for the fixture and `npm run plug-test:tirion` for real Tirion with a local replacement model. The latter demonstrates the later `a2` recovery, not an event from the qualifying night.
+- [Morning Call](morning-call.md) reads this export without changing it. Demo video: **TBD**.
+
 ## Demo timing
 
 | Time | Show |

@@ -23,7 +23,7 @@ node --import tsx scripts/morning-call.ts faq   "$run"                          
 
 `eval` asks twelve questions against the selected run. A passing run prints `Omega eval: 12 of 12 cases passed.` Otherwise it lists the failed cases and each judge’s reason, then exits with status 1.
 
-The page shows the Omega eval result under the briefing, loaded from `GET /eval`.
+The page shows the Omega eval result under the English briefing, loaded from `GET /eval`. The briefing leads with the computed repair outcome and distinguishes local acceptance from a SonarQube gate run. Known failures use task numbers; full IDs stay in the evidence. Repeated gate outcomes are grouped, and **Show all sources** reveals references beyond the first five. The qualifying run's saved German agent text is quoted only in the answer to **What should I do next?**; actual failure reasons are in `summary.failures`.
 
 Example answer (test data):
 
