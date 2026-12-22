@@ -238,7 +238,7 @@ The local server listens on `127.0.0.1`; speech recognition and speech output ar
 - **SonarQube Cloud** — findings and the Nightshift project quality gate.
 - **Azure OpenAI `gpt-5.6-luna`** — model used by the Chrono scoring adapter.
 - **Docker** — isolated candidate build and test environment.
-- **Other AI tools:** Claude Code wrote parts of the code (shift pacing, budget limits, the Omega triage, reviewer and reporter agents, restart handling), operated the Azure VM, exported the run and helped with planning, review and documentation. Codex was also used during development.
+- **Other AI tools:** Claude Code wrote parts of the code (shift pacing, budget limits, the Omega triage, reviewer and reporter agents, restart handling), operated the Azure VM, exported the run and helped with planning, review and documentation. Codex was also used during development. The demo video was edited and animated in code with Claude Code and Remotion. Its narration uses an ElevenLabs clone of Edgar Baumann's own voice.
 
 | Team role | Person |
 | --- | --- |
