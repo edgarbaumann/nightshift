@@ -7,6 +7,7 @@ import { LocalAzureAdapter, startAzureReplacement } from './azure-local.js';
 import { startChronoForwarder } from './chrono-forwarder.js';
 import { hostTool } from './host-tools.js';
 import { askAgent, reviewAgent, reviewInput, skepticAgent, triageAgent, triageInput } from './omega-agents.js';
+import { lookupSonarFinding, SonarFindingCheckFailed } from './sonar-live.js';
 import { load, save } from './state.js';
 import type { Worker } from './workflow.js';
 
@@ -58,7 +59,8 @@ export class ChronoWorker implements Worker {
   constructor(dir: string, private readonly executable?: string,
     private readonly liveTransport?: (adapter: LocalAzureAdapter) => ReturnType<typeof startChronoForwarder>,
     private readonly finding: ChronoFinding = singleChronoFinding, private readonly budgetPath?: string,
-    private readonly diffOnlyRehearsal = false, private readonly beforeLocalReply?: (request: number) => Promise<void>) {
+    private readonly diffOnlyRehearsal = false, private readonly beforeLocalReply?: (request: number) => Promise<void>,
+    private readonly lookupFinding = lookupSonarFinding) {
     if (diffOnlyRehearsal && liveTransport) throw Error('Live Chrono requires Docker tests');
     if (beforeLocalReply && !diffOnlyRehearsal) throw Error('Reply hook is only available to the offline Chrono rehearsal');
     this.dir = resolve(dir);
@@ -100,9 +102,19 @@ export class ChronoWorker implements Worker {
   async prepare() {
     this.clonePinned();
     if (this.liveTransport && this.finding !== singleChronoFinding) {
+      const live = await this.lookupFinding(this.finding);
+      if (!live) throw new SonarFindingCheckFailed('SonarQube finding not found');
+      if (live.status !== 'OPEN' && live.status !== 'CONFIRMED') {
+        throw new SonarFindingCheckFailed(`SonarQube finding is not open or confirmed (${live.status})`);
+      }
+      if (live.rule !== 'typescript:S7773') throw new SonarFindingCheckFailed('SonarQube finding rule differs from the queue');
+      if (live.file !== this.finding.file || live.line !== this.finding.line || live.column !== this.finding.column) {
+        throw new SonarFindingCheckFailed('SonarQube finding location (file, line or column) differs from the queue');
+      }
+      save(join(this.dir, 'sonar-finding.json'), live);
       const lines = this.git(this.repo, 'show', `${this.finding.base}:${this.finding.file}`).split('\n');
       const snippet = lines.slice(Math.max(0, this.finding.line - 8), this.finding.line + 4).join('\n');
-      if (await this.consult(triageAgent, triageInput(this.finding, snippet), ['repair', 'skip']) !== 'repair') throw Error('Triage agent skipped the finding');
+      if (await this.consult(triageAgent, triageInput(this.finding, snippet, live), ['repair', 'skip']) !== 'repair') throw Error('Triage agent skipped the finding');
     }
     return this.finding.base;
   }

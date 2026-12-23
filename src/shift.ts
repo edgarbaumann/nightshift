@@ -3,6 +3,7 @@ import { setTimeout } from 'node:timers/promises';
 import { FixtureWorker } from './m2.js';
 import type { ChronoFinding } from './chrono.js';
 import { ChronoRecoveryBlocked, ChronoRetryFailed } from './chrono-recovery.js';
+import { SonarFindingCheckFailed } from './sonar-live.js';
 import { caseDir, claim, itemDir, load, save } from './state.js';
 import { runItem } from './workflow.js';
 
@@ -136,7 +137,7 @@ export async function runShift(id: string, {
       } catch (error) {
         const terminalRetry = error instanceof ChronoRetryFailed;
         if (error instanceof ChronoRecoveryBlocked || (state.plan?.lateFrom === undefined && !(state.plan?.mode === 'chrono-local' && terminalRetry))) throw error;
-        append('task-failed', task, terminalRetry ? error.message : undefined);
+        append('task-failed', task, terminalRetry || error instanceof SonarFindingCheckFailed ? error.message : undefined);
         console.error(`task ${task} failed: ${error instanceof Error ? error.message : String(error)}`);
         continue;
       }

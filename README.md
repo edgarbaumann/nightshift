@@ -11,13 +11,15 @@ https://github.com/user-attachments/assets/0279a31a-5233-44ed-8505-9c4a723f8c83
 
 ## Problem and approach
 
-Nightshift targets real `typescript:S7773` findings in the public Chrono fork, `edgarbaumann/nightshift-chrono`. A human-reviewed queue supplies the findings; the workflow does not query SonarQube for its queue. Omega triages each finding, Tirion acts as the repair subagent, and Docker tests the exact local candidate commit. Two independent Omega reviewers must accept the tested diff. The morning report records the available outcomes and evidence; publishing a repair to the target repository is not part of this implementation.
+Nightshift targets real `typescript:S7773` findings in the public Chrono fork, `edgarbaumann/nightshift-chrono`. A human-reviewed queue supplies the findings; live triage checks each queued finding against SonarQube without discovering new ones. Omega triages each eligible finding, Tirion acts as the repair subagent, and Docker tests the exact local candidate commit. Two independent Omega reviewers must accept the tested diff. The morning report records the available outcomes and evidence; publishing a repair to the target repository is not part of this implementation.
 
 ## How a shift works
 
 ```mermaid
 flowchart LR
-  Q[Reviewed SonarQube queue] --> T[Triage agent]
+  Q[Reviewed SonarQube queue] --> L[Live SonarQube lookup]
+  L -->|open and matches queue| T[Triage agent]
+  L -->|missing, changed or unavailable| F[Recorded task failure]
   T -->|repair| R[Tirion repair subagent]
   T -->|skip or fail| F[Recorded task failure]
   R --> C[One-file local candidate commit]
@@ -42,13 +44,15 @@ The Omega workflow has exactly seven durable steps:
 
 | Step | What it does |
 | --- | --- |
-| `prepare` | Checks the pinned base and finding, prepares the isolated clone, and runs triage where applicable. |
+| `prepare` | Checks the pinned base, prepares the isolated clone, and on the live triage path verifies the finding in SonarQube before consulting Omega. |
 | `fix` | Runs Tirion, checks the exact one-file allow-list, then creates a local candidate commit. |
 | `test` | Tests that exact commit in the pinned Docker image. |
 | `verify` | Requires acceptance from both independent reviewers. |
 | `publish` | Currently blocked offline: no target-repository push or PR is made. |
 | `gate` | Currently blocked offline because there is no target PR to inspect. This is not a SonarQube result for a Chrono repair. |
 | `finalize` | Saves the local result and closes the task without claiming a remote merge. |
+
+The live lookup was added on **2026-12-23**, after the qualifying `chrono-scoring` run, which used the exported queue without live lookups. The lookup is read-only and uses no token. Before calling the triage model, `prepare` checks that the issue is open or confirmed and still matches the queued rule, file, line and column. Missing, changed or unavailable findings fail the task without a model call. Requests time out after 10 seconds per try, with at most three tries for network errors, HTTP 429 or 5xx. Verified evidence is saved in the task directory as `sonar-finding.json` and passed to triage as data. Offline rehearsals do not make this request. No agent checks a remote quality gate after a repair.
 
 The scoring shift lasts **450 minutes**. Early tasks are spread across the first **360 minutes**; the final two cannot start before minute 360. Tasks run serially, and the runner will not start a task with less than 25 minutes remaining. The SonarQube badge above is for the Nightshift project (`edgarbaumann_nightshift`), not a gate on a Chrono repair PR.
 
@@ -129,7 +133,7 @@ docker run --rm --pull=never \
 
 The qualifying queue holds **48** open `typescript:S7773` findings from **44** files on base `59d0b2b3004a26340ef75a27ac73c6c7b9bd8d87`. It was built from the SonarQube Cloud issues API for `edgarbaumann_nightshift-chrono`, keeping `parseInt`/`parseFloat` findings only (the `isNaN` cases are deferred because `isNaN("abc")` and `Number.isNaN("abc")` differ) and passing every entry through `checkChronoCall` so only calls to the global parser with a global `Number` remain.
 
-Create `.nightshift/chrono-scoring-queue.json` from current SonarQube findings before preflight. Keep it out of version control. The queue is a human-reviewed manifest, not a live Sonar query; all findings must be open or confirmed, from one analyzed base SHA, and have distinct targets. Put the two late findings last. Replace every `TBD` below with reviewed values; at least three findings are required.
+Create `.nightshift/chrono-scoring-queue.json` from current SonarQube findings before preflight. Keep it out of version control. The queue is a human-reviewed manifest, not a live discovery query; all findings must be open or confirmed, from one analyzed base SHA, and have distinct targets. Put the two late findings last. Replace every `TBD` below with reviewed values; at least three findings are required.
 
 ```json
 {

@@ -1,6 +1,6 @@
 # Tirion sessions (backend)
 
-Backend development sessions from 19–20 December 2026, plus the later submission-polish session. The model column describes the **development session**, not the model called by Nightshift. Counts are changed paths in the named repository commit, including tests and docs, not tool calls or total edits across a session. `—` means the session-wide count or commit could not be tied to the work from the available evidence. Session history and Git were checked; raw logs, prompts, local paths and credentials are not published.
+Backend development sessions from 19–20 December 2026, plus later submission work. The model column describes the **development session**, not the model called by Nightshift. Counts are changed paths in the named repository commit, including tests and docs, not tool calls or total edits across a session. `—` means the session-wide count or commit could not be tied to the work from the available evidence. Session history and Git were checked; raw logs, prompts, local paths and credentials are not published.
 
 | Date (UTC) | Session | Model | Task | Result | Files | Commit |
 | --- | --- | --- | --- | --- | ---: | --- |
@@ -15,5 +15,6 @@ Backend development sessions from 19–20 December 2026, plus the later submissi
 | 2026-12-20 | `sess_b2aafe1dced8292c` (resumed) | gpt-6.2-sol | Export backend evidence and integrate the report | The sanitized export had 24 events and passed the checker. The local integration reproduced the HTML and Markdown reports byte for byte. | 4 (export) | `f25606f` (export), `1d94b88` (local integration merge) |
 | 2026-12-20 | `sess_b2aafe1dced8292c` (resumed) | gpt-6.2-sol | Prepare the 450-minute scoring queue | Checked eligibility, budget and pacing using a simulated clock. The scoring shift was not started in this session. | — | — |
 | 2026-12-22 | `sess_80e455f90eb26f36` | gpt-6.2-sol | Submission polish: M2 output, Chrono restart and Morning Call | Added an offline true-Tirion drill that resumes the same case in `a2` and checks exactly one local repair commit. Morning Call grounds the briefing in the saved export and groups duplicate gate outcomes. The original qualification export is not rewritten. | 3, 13, 16, 1 | `5023387`, `c826fcf`, `2684f11`, `c4cb0f3` |
+| 2026-12-23 | `sess_fb437b79298d2b6d` | gpt-6.2-sol | [Check live SonarQube evidence before Chrono triage](tirion-prompts/2026-12-23-live-sonar-triage.md) | Added a read-only finding lookup to live triage with fail-closed checks before any task model call. The qualifying run and offline rehearsals do not use the lookup. | 10 | — |
 
 The local rehearsal and the later restart drill are not the qualifying night. See the [submission notes](submission.md), the [qualifying evidence](../runs/chrono-scoring/) and the [frontend session log](tirion-sessions.md).
