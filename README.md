@@ -231,6 +231,7 @@ The local server listens on `127.0.0.1`; speech recognition and speech output ar
 - The Chrono path creates only a local candidate commit. It does not push, open a PR, or merge into the target repository; `publish` and its target `gate` remain blocked offline.
 - A finding can be skipped or end as `task-failed` after an interrupted repair, failed test, or reviewer rejection. Such a result is not a confirmed fix.
 - "Confirmed fixed" is 0 by design: the 46 accepted repairs exist as local candidate commits and were not pushed to the Chrono fork, so SonarQube has not re-analysed them.
+- After the qualifying night, on 2026-12-23, one repair was run again with the live lookup, real triage, Tirion and both reviewers. All 769 Chrono tests passed in UTC, run directly without Docker. The PR was opened and merged by hand in the Chrono fork, and SonarQube Cloud then marked the finding as fixed: https://github.com/edgarbaumann/nightshift-chrono/pull/1
 - Several attempts on 2026-12-21 preceded the qualifying run and are not counted. Their private state is kept on the VM under `.nightshift/aborted-*` and `.nightshift/superseded-*`:
 
 | Attempt | What happened |

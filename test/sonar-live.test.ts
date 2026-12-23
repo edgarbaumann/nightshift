@@ -10,6 +10,9 @@ const issue = {
 };
 const found = (fields: Record<string, unknown> = {}) => Response.json({ issues: [{ ...issue, ...fields }] });
 
+const closed = { key: issue.key, rule: issue.rule, component: issue.component, message: issue.message,
+  status: 'CLOSED', resolution: 'FIXED' };
+
 afterEach(() => vi.useRealTimers());
 
 test('loads the requested open finding without a token and returns only the bounded evidence', async () => {
@@ -32,8 +35,18 @@ test('returns no evidence when SonarQube has no such finding', async () => {
   expect(fetchIssue).toHaveBeenCalledTimes(1);
 });
 
+test('reports CLOSED when a fixed finding has no source location', async () => {
+  const fetchIssue = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ issues: [closed] }));
+  await expect(lookupSonarFinding(finding, fetchIssue)).rejects.toThrow('SonarQube finding is not open or confirmed (CLOSED)');
+  expect(fetchIssue).toHaveBeenCalledTimes(1);
+});
+
 test.each([
   ['malformed JSON', () => new Response('{'), 'malformed JSON'],
+  ['wrong key on a closed finding', () => Response.json({ issues: [{ ...closed, key: 'other' }] }), 'invalid issue response'],
+  ['invalid rule on a closed finding', () => Response.json({ issues: [{ ...closed, rule: null }] }), 'invalid issue response'],
+  ['open finding without a line', () => found({ line: undefined }), 'invalid issue response'],
+  ['confirmed finding without a text range', () => found({ status: 'CONFIRMED', textRange: undefined }), 'invalid issue response'],
   ['wrong key', () => found({ key: 'other' }), 'invalid issue response'],
   ['non-integer offset', () => found({ textRange: { startOffset: 1.5 } }), 'invalid issue response'],
   ['mismatched range line', () => found({ textRange: { startLine: finding.line + 1, startOffset: 0 } }), 'invalid issue response'],
