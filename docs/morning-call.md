@@ -1,6 +1,6 @@
 # Morning Call
 
-> Status 2026-12-21: built by Tirion in steps P1 to P14 ([log](tirion-sessions-call.md)). P1 to P10 are merged (PR #18, PR #20); P11 to P14 are in the pull request from `feat/morning-call-p11`.
+> Status 2026-12-23: built by Tirion in steps P1 to P17 ([log](tirion-sessions-call.md)); P1 to P14 are on main (PR #18, #20, #29), P15 and P17 are in PR #36, P16 was not merged (see the log). On the qualifying night `runs/chrono-scoring` all nine suggested questions are answered from the evidence, the cross-check names the two contradictions in the report agent's next-step text, and the Omega eval passes 12 of 12 cases.
 
 Morning Call lets you **ask the night shift what happened** – typed or spoken – and get a short answer that **names its evidence**: an event ID from `runs/<shift_id>/events.jsonl` or a field of `summary.json`. If the evidence does not answer the question, Morning Call says so instead of guessing. It also reads a 30-second voice note of the night, starting with what went wrong.
 
@@ -36,7 +36,7 @@ Questions it understands: overview, changes, failures, restart, quality gate, co
 
 ## The report fact-checks itself
 
-Ask "Does the report match the log?" and Morning Call recomputes the numbers of `summary.json` from `events.jsonl`: restarts, patches, attempts, the funnel proposed ≥ verified ≥ merged ≥ confirmed fixed, the duration, every event the summary names, and duplicate event IDs. It leads with every mismatch; a value that is unknown is reported as not checked, never as a match.
+Ask "Does the report match the log?" and Morning Call recomputes the numbers of `summary.json` from `events.jsonl`: restarts, patches, attempts, the funnel proposed ≥ verified ≥ merged ≥ confirmed fixed, the duration, every event the summary names, and duplicate event IDs. It leads with every mismatch; a value that is unknown is reported as not checked, never as a match. It also checks the next-step text for a claim that no reason was given and for amounts of money the summary does not record.
 
 ```text
 1 mismatch between the summary and the event log. Attempts: summary.attempts is 2, but the event log shows 1 task start. 6 other checks passed.

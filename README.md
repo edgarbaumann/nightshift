@@ -201,15 +201,16 @@ Morning Call is a read-only add-on for asking typed or spoken questions about an
 ```sh
 run=runs/chrono-scoring
 node --import tsx scripts/morning-call.ts serve "$run"
+node --import tsx scripts/morning-call.ts faq "$run"    # all nine answers with their sources, then the Omega eval
 ```
 
-The local server listens on `127.0.0.1`; speech recognition and speech output are handled by the browser. See [Morning Call documentation](docs/morning-call.md).
+The local server listens on `127.0.0.1`; speech recognition and speech output are handled by the browser. On `runs/chrono-scoring` all nine suggested questions are answered from the evidence, "Does the report match the log?" names the two contradictions in the report agent's next-step text (E42, E332 and $3.41 from the summary), and the Omega eval passes 12 of 12 cases. See [Morning Call documentation](docs/morning-call.md).
 
 ## Hackathon evidence map
 
 | Requirement | Repository evidence / status |
 | --- | --- |
-| Tirion-led build | Session history and prompts: [frontend sessions](docs/tirion-sessions.md), [backend sessions](docs/tirion-sessions-backend.md), [recorded prompts](docs/tirion-prompts/) |
+| Tirion-led build | Session history and prompts: [frontend sessions](docs/tirion-sessions.md), [backend sessions](docs/tirion-sessions-backend.md), [Morning Call sessions with review notes](docs/tirion-sessions-call.md), [recorded prompts](docs/tirion-prompts/) |
 | Omega agents | `@future-agi/omega-*` 1.5.0 in `package.json`; roles in `src/omega-agents.ts` |
 | SonarQube Cloud gate | [Project overview](https://sonarcloud.io/project/overview?id=edgarbaumann_nightshift), analysed on every push to main by [`.github/workflows/sonar.yml`](.github/workflows/sonar.yml); gate status OK on main on 2026-12-21 (re-check on the submission commit) |
 | Six-hour unattended run | `chrono-scoring`, opened 2026-12-21T15:16:30Z with a 450-minute deadline; 7 h 30 min, closed 22:46:30Z; export in [`runs/chrono-scoring/`](runs/chrono-scoring/) |
@@ -238,7 +239,7 @@ The local server listens on `127.0.0.1`; speech recognition and speech output ar
 - **SonarQube Cloud** — findings and the Nightshift project quality gate.
 - **Azure OpenAI `gpt-5.6-luna`** — model used by the Chrono scoring adapter.
 - **Docker** — isolated candidate build and test environment.
-- **Other AI tools:** Claude Code wrote parts of the code (shift pacing, budget limits, the Omega triage, reviewer and reporter agents, restart handling), operated the Azure VM, exported the run and helped with planning, review and documentation. Codex was also used during development. The demo video was edited and animated in code with Claude Code and Remotion. Its narration uses an ElevenLabs clone of Edgar Baumann's own voice.
+- **Other AI tools:** Claude Code wrote parts of the code (shift pacing, budget limits, the Omega triage, reviewer and reporter agents, restart handling), operated the Azure VM, exported the run and helped with planning, review and documentation. For Morning Call, Claude Code wrote the acceptance tests and the Tirion prompts and reviewed every session; Tirion wrote the product code in `src/call/`. Codex was also used during development. The demo video was edited and animated in code with Claude Code and Remotion. Its narration uses an ElevenLabs clone of Edgar Baumann's own voice.
 
 | Team role | Person |
 | --- | --- |

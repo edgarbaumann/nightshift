@@ -3,6 +3,7 @@ import type { ReportEvent } from '../report/types.js';
 import type { Answer } from './answer.js';
 import type { RunEvidence } from './evidence.js';
 import { drillPrefix, isPatch, missingEventLog, quantity } from './facts.js';
+import { withNextStepClaims } from './nextstep.js';
 
 export type CheckResult = {
   check: string;
@@ -171,5 +172,6 @@ export function crossCheckAnswer(evidence: RunEvidence): Answer {
   let text = drillPrefix(evidence) + describeChecks(mismatches, passed);
   if (skipped) text += ` ${skipped} not checked because values are unknown.`;
   const sources = [...new Set([...mismatches, ...passed].flatMap((result) => result.sources))];
-  return { topic: null, known: true, text, sources };
+  const reply = withNextStepClaims(evidence, { text, sources }, 'But the next step text');
+  return { topic: null, known: true, ...reply };
 }
