@@ -1,6 +1,6 @@
 # Morning Call
 
-> Status 2026-12-23: built by Tirion in steps P1 to P15 ([log](tirion-sessions-call.md)); P1 to P14 are on main (PR #18, #20, #29), P15 is in the pull request from `feat/morning-call-crosscheck`. On the qualifying night `runs/chrono-scoring` all nine suggested questions are answered from the evidence, the cross-check names the two contradictions in the report agent's next-step text, and the Omega eval passes 12 of 12 cases.
+> Status 2026-12-23: built by Tirion in steps P1 to P17 ([log](tirion-sessions-call.md)); P1 to P14 are on main (PR #18, #20, #29), P15 and P17 are in PR #36, P16 was not merged (see the log). On the qualifying night `runs/chrono-scoring` all nine suggested questions are answered from the evidence, the cross-check names the two contradictions in the report agent's next-step text, and the Omega eval passes 12 of 12 cases.
 
 Morning Call lets you **ask the night shift what happened** – typed or spoken – and get a short answer that **names its evidence**: an event ID from `runs/<shift_id>/events.jsonl` or a field of `summary.json`. If the evidence does not answer the question, Morning Call says so instead of guessing. It also reads a 30-second voice note of the night, starting with what went wrong.
 
