@@ -5,6 +5,10 @@ Nightshift is an unattended maintenance workflow that triages real SonarQube fin
 [![SonarQube Cloud Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=edgarbaumann_nightshift&metric=alert_status)](https://sonarcloud.io/project/overview?id=edgarbaumann_nightshift)
 [![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+## Demo video
+
+https://github.com/user-attachments/assets/0279a31a-5233-44ed-8505-9c4a723f8c83
+
 ## Problem and approach
 
 Nightshift targets real `typescript:S7773` findings in the public Chrono fork, `edgarbaumann/nightshift-chrono`. A human-reviewed queue supplies the findings; the workflow does not query SonarQube for its queue. Omega triages each finding, Tirion acts as the repair subagent, and Docker tests the exact local candidate commit. Two independent Omega reviewers must accept the tested diff. The morning report records the available outcomes and evidence; publishing a repair to the target repository is not part of this implementation.
@@ -212,17 +216,17 @@ The local server listens on `127.0.0.1`; speech recognition and speech output ar
 | --- | --- |
 | Tirion-led build | Session history and prompts: [frontend sessions](docs/tirion-sessions.md), [backend sessions](docs/tirion-sessions-backend.md), [Morning Call sessions with review notes](docs/tirion-sessions-call.md), [recorded prompts](docs/tirion-prompts/) |
 | Omega agents | `@future-agi/omega-*` 1.5.0 in `package.json`; roles in `src/omega-agents.ts` |
-| SonarQube Cloud gate | [Project overview](https://sonarcloud.io/project/overview?id=edgarbaumann_nightshift), analysed on every push to main by [`.github/workflows/sonar.yml`](.github/workflows/sonar.yml); gate status OK on main on 2026-12-21 (re-check on the submission commit) |
+| SonarQube Cloud gate | [Project overview](https://sonarcloud.io/project/overview?id=edgarbaumann_nightshift), analysed on every push to main by [`.github/workflows/sonar.yml`](.github/workflows/sonar.yml); gate status OK on main on 2026-12-23 |
 | Six-hour unattended run | `chrono-scoring`, opened 2026-12-21T15:16:30Z with a 450-minute deadline; 7 h 30 min, closed 22:46:30Z; export in [`runs/chrono-scoring/`](runs/chrono-scoring/) |
 | Stop and restart | `scripts/night.sh`, durable shift state in `src/shift.ts`, and the [fixture and real-Tirion drills](#recovery-and-the-plug-test) |
 | Run log | Exporter `src/shift-export.ts`; format and review notes in [runs/README.md](runs/README.md); real night log: [`runs/chrono-scoring/events.jsonl`](runs/chrono-scoring/events.jsonl) |
-| Demo video (maximum three minutes) | TBD — no reviewed video link is recorded in this repository |
+| Demo video (maximum three minutes) | [Demo video, 1:43](https://github.com/edgarbaumann/nightshift/issues/37) |
 
 ## Honest limits and open evidence
 
 - The Chrono path creates only a local candidate commit. It does not push, open a PR, or merge into the target repository; `publish` and its target `gate` remain blocked offline.
 - A finding can be skipped or end as `task-failed` after an interrupted repair, failed test, or reviewer rejection. Such a result is not a confirmed fix.
-- "Confirmed fixed" is 0 by design: the 46 accepted repairs exist as local candidate commits and were not pushed to the Chrono fork, so SonarQube has not re-analysed them. The video is **TBD**.
+- "Confirmed fixed" is 0 by design: the 46 accepted repairs exist as local candidate commits and were not pushed to the Chrono fork, so SonarQube has not re-analysed them.
 - Several attempts on 2026-12-21 preceded the qualifying run and are not counted. Their private state is kept on the VM under `.nightshift/aborted-*` and `.nightshift/superseded-*`:
 
 | Attempt | What happened |
@@ -247,6 +251,7 @@ The local server listens on `127.0.0.1`; speech recognition and speech output ar
 | Backend / shift workflow | Edgar Baumann |
 | Frontend / morning report | Nils von Chossy |
 | Morning Call | Peter (Petertt1) |
+| Documentation support | Lukas Krauss |
 
 ## License
 
