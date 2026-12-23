@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { AgentWorkflowRunner, OmegaRuntime, ProviderRegistry, defineWorkflow, inputStep, outputStep, toolStep, type AgentWorkflowCheckpoint, type ToolDefinition } from '@future-agi/omega-core';
 import { scriptedModel } from '@future-agi/omega-core/testing';
 import { effect, load, outcome, save, stepLine, steps, type Step } from './state.js';
+import { SonarFindingCheckFailed } from './sonar-live.js';
 
 export interface Worker {
   fix(): Promise<string>;
@@ -55,8 +56,15 @@ export async function runItem(dir: string, task: string, worker: Worker, onStart
   const providers = new ProviderRegistry();
   providers.register(model);
   const verifier = new OmegaRuntime({ providers, journal: false });
+  let sonarFailure: SonarFindingCheckFailed | undefined;
   const perform: Record<Step, () => Promise<string>> = {
-    prepare: async () => worker.prepare ? worker.prepare() : 'fixture-ready',
+    prepare: async () => {
+      try { return await (worker.prepare?.() ?? 'fixture-ready'); }
+      catch (error) {
+        if (error instanceof SonarFindingCheckFailed) sonarFailure = error;
+        throw error;
+      }
+    },
     fix: () => worker.fix(),
     test: async () => {
       const candidate = revision();
@@ -122,7 +130,8 @@ export async function runItem(dir: string, task: string, worker: Worker, onStart
   const result = snapshot
     ? await runner.resume(workflow, { input: task }, { checkpoint: snapshot.checkpoint })
     : await runner.run(workflow, { input: task });
-  if (persistenceError || result.status !== 'succeeded' || !verified()) throw Error('Workflow not complete');
+  if (persistenceError) throw Error('Workflow not complete');
+  if (result.status !== 'succeeded' || !verified()) throw sonarFailure ?? Error('Workflow not complete');
   const terminal = load<Snapshot>(path);
   if (!terminal || recovery(terminal.checkpoint, true) !== 'bookkeeping') throw Error('Missing terminal checkpoint');
   save(done, { result: 'offline-complete' });

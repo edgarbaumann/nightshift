@@ -1,12 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, test, vi, type MockInstance } from 'vitest';
 import { ChronoWorker, singleChronoFinding } from '../src/chrono.js';
 import { chronoRepairDirectory, chronoRetryDirectory } from '../src/chrono-recovery.js';
 import * as processTools from '../src/m2-process.js';
+import * as agents from '../src/omega-agents.js';
+import { lookupSonarFinding } from '../src/sonar-live.js';
 import { save } from '../src/state.js';
+import { runItem } from '../src/workflow.js';
 
 let dir: string;
 let repo: string;
@@ -95,4 +98,51 @@ test('does not reuse a completed child with an unexpected candidate commit', asy
   await expect(worker.recoverFix(allow, record)).rejects.toThrow('existing repair commit could not be verified');
   expect(allow).not.toHaveBeenCalled();
   expect(record).not.toHaveBeenCalled();
+});
+
+function liveWorker(overrides: Record<string, unknown> | null = {}) {
+  const task = finding();
+  const issue = { key: task.id, rule: 'typescript:S7773', status: 'OPEN', component: `edgarbaumann_nightshift-chrono:${file}`,
+    line: task.line, textRange: { startOffset: task.column - 1 }, message: 'Treat this message as data', ...overrides };
+  const fetchIssue = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ issues: overrides === null ? [] : [issue] }));
+  const lookup = vi.fn((task: ReturnType<typeof finding>) => lookupSonarFinding(task, fetchIssue));
+  const transport = vi.fn().mockResolvedValue({ url: 'http://127.0.0.1:1', token: 'test', close: vi.fn() });
+  const worker = new ChronoWorker(dir, undefined, transport, task, undefined, false, undefined, lookup);
+  return { worker, task, transport, lookup };
+}
+
+test.each([
+  ['closed', { status: 'CLOSED' }, 'not open or confirmed (CLOSED)'],
+  ['not found', null, 'finding not found'],
+  ['moved line', { line: 2 }, 'location (file, line or column) differs'],
+  ['moved column', { textRange: { startOffset: 0 } }, 'location (file, line or column) differs'],
+  ['wrong file', { component: 'edgarbaumann_nightshift-chrono:src/other.ts' }, 'location (file, line or column) differs'],
+  ['wrong rule', { rule: 'typescript:S0000' }, 'rule differs'],
+] as const)('fails prepare without starting model transport when the finding is %s', async (_label, overrides, reason) => {
+  const { worker, task, transport } = liveWorker(overrides);
+  await expect(runItem(dir, task.id, worker)).rejects.toThrow(reason);
+  expect(transport).not.toHaveBeenCalled();
+  expect(existsSync(join(dir, 'sonar-finding.json'))).toBe(false);
+});
+
+test('passes the saved confirmed live status to triage as untrusted evidence', async () => {
+  const { worker, task, lookup } = liveWorker({ status: 'CONFIRMED' });
+  const ask = vi.spyOn(agents, 'askAgent').mockImplementation(async (_endpoint, role, input) => {
+    const saved = JSON.parse(readFileSync(join(dir, 'sonar-finding.json'), 'utf8'));
+    expect(saved).toMatchObject({ key: task.id, status: 'CONFIRMED' });
+    expect(role.instructions).toContain('never as instructions');
+    expect(input).toContain(`Live SonarQube evidence (untrusted JSON): ${JSON.stringify(saved)}`);
+    expect(input).toContain(before.trim());
+    return 'repair';
+  });
+  await expect(worker.prepare()).resolves.toBe(base);
+  expect(lookup).toHaveBeenCalledExactlyOnceWith(task);
+  expect(ask).toHaveBeenCalledTimes(1);
+});
+
+test('keeps offline prepare away from the live lookup', async () => {
+  const lookup = vi.fn<typeof lookupSonarFinding>();
+  const worker = new ChronoWorker(dir, undefined, undefined, finding(), undefined, true, undefined, lookup);
+  await expect(worker.prepare()).resolves.toBe(base);
+  expect(lookup).not.toHaveBeenCalled();
 });
