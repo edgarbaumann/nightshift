@@ -25,8 +25,11 @@ function parseFinding(body: string, id: string): LiveSonarFinding | undefined {
   if (!record(issue)) throw invalid();
   const { key, rule, status, component, line, textRange, message } = issue;
   if (key !== id || typeof rule !== 'string' || !/^[\w.-]+:[\w.-]+$/.test(rule) ||
-      typeof status !== 'string' || !/^[A-Z_]{1,32}$/.test(status) ||
-      typeof component !== 'string' || !component.startsWith(`${project}:`) ||
+      typeof status !== 'string' || !/^[A-Z_]{1,32}$/.test(status)) throw invalid();
+  if (status !== 'OPEN' && status !== 'CONFIRMED') {
+    throw new SonarFindingCheckFailed(`SonarQube finding is not open or confirmed (${status})`);
+  }
+  if (typeof component !== 'string' || !component.startsWith(`${project}:`) ||
       !integer(line, 1) || !record(textRange) || !integer(textRange.startOffset, 0) ||
       textRange.startOffset >= Number.MAX_SAFE_INTEGER || ('startLine' in textRange && textRange.startLine !== line) ||
       typeof message !== 'string') throw invalid();

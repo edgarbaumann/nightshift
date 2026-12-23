@@ -112,7 +112,8 @@ function liveWorker(overrides: Record<string, unknown> | null = {}) {
 }
 
 test.each([
-  ['closed', { status: 'CLOSED' }, 'not open or confirmed (CLOSED)'],
+  ['closed with no source location', { status: 'CLOSED', resolution: 'FIXED', line: undefined, textRange: undefined }, 'not open or confirmed (CLOSED)'],
+  ['open with no source location', { line: undefined, textRange: undefined }, 'invalid issue response'],
   ['not found', null, 'finding not found'],
   ['moved line', { line: 2 }, 'location (file, line or column) differs'],
   ['moved column', { textRange: { startOffset: 0 } }, 'location (file, line or column) differs'],
