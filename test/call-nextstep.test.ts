@@ -14,11 +14,10 @@ import {
 import { makeSummary, night } from './call-fixtures.js';
 
 const real = () => loadRunEvidence(join(import.meta.dirname, 'fixtures', 'call-chrono-scoring'));
-const T1 = 'AaKQY8w7KEsU7_AKKv6u';
-const T2 = 'AaKQY8rIKEsU7_AKKv43';
+// Spec change in P17: failures are named by task number, like "What went wrong?" on main (2684f11).
 const REAL_REASON =
   'Next step: summary.next_action says no reason was given, but summary.failures records 2 reasons: ' +
-  `Task ${T1}: Offline subprocess failed (E42). Task ${T2}: Chrono diff is outside the allowlist (E332).`;
+  'Task 6: Offline subprocess failed (E42). Task 43: Chrono diff is outside the allowlist (E332).';
 const REAL_COST = 'Next step: summary.next_action says $3.40, but summary.cost_usd records $3.41 spent.';
 const withNext = (text: string, overrides: Parameters<typeof makeSummary>[0] = {}) =>
   night({ summary: makeSummary({ next_action: { text, event_id: 'E8' }, ...overrides }) });
@@ -45,6 +44,7 @@ describe('nextStepClaims on the qualifying night', () => {
       'The summary matches the event log: 7 checks passed. ' +
       `But the next step text disagrees with the summary in 2 places. ${REAL_REASON} ${REAL_COST}`,
     );
+    expect(answer.text).not.toContain('AaKQ');
     expect(answer.sources).toEqual(expect.arrayContaining(['summary.next_action', 'E372', 'E42', 'E332', 'summary.cost_usd']));
     expect(new Set(answer.sources).size).toBe(answer.sources.length);
   });
@@ -92,6 +92,14 @@ describe('nextStepClaims: missing reasons', () => {
     'Reasons are listed under failures.',
   ])('does not flag: %s', (text) => {
     expect(nextStepClaims(withNext(text))).toEqual([]);
+  });
+
+  it('names a failure by its task number when the summary starts with the task id (P17)', () => {
+    const failures = [{ event_id: 'E9', summary: 'Task task-2: fix did not compile' }];
+    expect(nextStepClaims(withNext('No reason was given.', { failures }))[0].text).toBe(
+      'Next step: summary.next_action says no reason was given, but summary.failures records 1 reason: ' +
+      'Task 2: fix did not compile (E9).',
+    );
   });
 
   it('says nothing when the summary records no reason either', () => {
