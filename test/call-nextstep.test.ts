@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   answerQuestion,
-  answerTopic,
   askAgent,
   crossCheckAnswer,
   loadRunEvidence,
@@ -50,16 +49,12 @@ describe('nextStepClaims on the qualifying night', () => {
     expect(new Set(answer.sources).size).toBe(answer.sources.length);
   });
 
-  it('"What should I do next?" quotes the next step and warns that it disagrees with the summary', () => {
-    const summary = real().summary;
-    const answer = answerTopic(real(), 'next_action');
-    expect(answer).toEqual({
-      topic: 'next_action', known: true,
-      text: `Next action: ${summary?.next_action?.text} (E372) ` +
-        `Careful: it disagrees with the summary in 2 places. ${REAL_REASON} ${REAL_COST}`,
-      sources: ['summary.next_action', 'E372', 'summary.failures', 'E42', 'E332', 'summary.cost_usd'],
-    });
-    expect(answerQuestion(real(), 'What should I do next?')).toEqual(answer);
+  // Spec change after merging main (2684f11): the next-action answer is the verbatim quote Edgar designed, with a
+  // pointer to summary.failures. The contradictions are reported by the cross-check only.
+  it('"What should I do next?" keeps the verbatim quote and does not repeat the claims', () => {
+    const reply = answerQuestion(real(), 'What should I do next?');
+    expect(reply.text).toContain(`“${real().summary?.next_action?.text}”`);
+    expect(reply.text).not.toContain('disagrees with the summary');
   });
 
   it('gives the same answers through the Omega agent', async () => {
@@ -133,7 +128,7 @@ describe('nextStepClaims: amounts of money', () => {
   });
 });
 
-describe('nextStepClaims: both claims and the answers around them', () => {
+describe('nextStepClaims: both claims and the cross-check', () => {
   const both = () => withNext('Two tasks failed, no reason was given. Spent $0.50 of $2.00.');
 
   it('lists the reason claim first, then the money claim', () => {
@@ -154,20 +149,13 @@ describe('nextStepClaims: both claims and the answers around them', () => {
     expect(crossCheckAnswer(both()).sources).toEqual([...new Set([...plain.sources, ...reason.sources, ...cost.sources])]);
     expect(crossCheckAnswer(withNext('Kein Grund angegeben.')).text)
       .toContain('But the next step text disagrees with the summary in 1 place. Next step: summary.next_action says no reason');
-    expect(answerTopic(night(), 'next_action').text).toBe('Next action: Review the patch for task-1 (E8)');
   });
 
   it('leaves out a missing event id and ignores an empty next step', () => {
     const noId = night({ summary: makeSummary({ next_action: { text: 'Spent $9.99.', event_id: '' } }) });
     expect(nextStepClaims(noId)[0].sources).toEqual(['summary.next_action', 'summary.cost_usd']);
-    expect(answerTopic(noId, 'next_action').sources).toEqual(['summary.next_action', 'summary.cost_usd']);
     expect(nextStepClaims(withNext(''))).toEqual([]);
     expect(nextStepClaims(night({ summary: makeSummary({ next_action: null }) }))).toEqual([]);
     expect(nextStepClaims(night({ summary: null }))).toEqual([]);
-  });
-
-  it('keeps the drill prefix on the next action', () => {
-    const drill = night({ summary: makeSummary({ kind: 'drill', next_action: { text: 'Spent $9.99.', event_id: 'E8' } }) });
-    expect(answerTopic(drill, 'next_action').text).toMatch(/^Drill \(test run\): Next action: Spent \$9\.99\. \(E8\) Careful: /);
   });
 });
