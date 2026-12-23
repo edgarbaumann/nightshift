@@ -2,7 +2,7 @@ import { formatUsd, UNKNOWN } from '../report/format.js';
 import type { ReportCost } from '../report/types.js';
 import type { CheckResult } from './crosscheck.js';
 import type { RunEvidence } from './evidence.js';
-import { failureLines, quantity, recordedFailures } from './facts.js';
+import { describeFailures, failureLines, quantity, recordedFailures } from './facts.js';
 
 const missingReasonPatterns = [
   /\bno reasons? (?:was |were |is |are )?(?:given|stated|recorded|known)\b/,
@@ -34,7 +34,8 @@ function unrecordedAmounts(text: string, cost: ReportCost | null): string[] {
   return [...amounts];
 }
 
-export function nextStepClaims({ summary }: RunEvidence): CheckResult[] {
+export function nextStepClaims(evidence: RunEvidence): CheckResult[] {
+  const { summary } = evidence;
   if (!summary) return [];
   const action = summary.next_action;
   if (typeof action?.text !== 'string' || !action.text.trim()) return [];
@@ -46,10 +47,13 @@ export function nextStepClaims({ summary }: RunEvidence): CheckResult[] {
   const lower = action.text.toLowerCase();
   if (recorded.length && missingReasonPatterns.some((pattern) => pattern.test(lower))) {
     const count = quantity(recorded.length, 'reason');
+    const eventIds = recorded.map((failure) => failure.event_id);
+    const recordedIds = new Set(eventIds);
+    const reasons = describeFailures(evidence).filter((item) => recordedIds.has(item.event_id));
     claims.push({
       check: 'next_step_reason', status: 'mismatch',
-      text: `Next step: summary.next_action says no reason was given, but summary.failures records ${count}: ${failureLines(recorded)}`,
-      sources: [...sources, 'summary.failures', ...recorded.map((failure) => failure.event_id)],
+      text: `Next step: summary.next_action says no reason was given, but summary.failures records ${count}: ${failureLines(reasons)}`,
+      sources: [...sources, 'summary.failures', ...eventIds],
     });
   }
 
