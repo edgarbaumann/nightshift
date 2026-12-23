@@ -7,6 +7,7 @@ export { crossCheck, crossCheckAnswer, isCrossCheckQuestion, type CheckResult } 
 export { morningCallSuite, runMorningCallEval, type EvalReport } from './evals.js';
 export { eventIdIn, explainEvent, taskAnswer, taskIdIn } from './explain.js';
 export { buildFaq } from './faq.js';
+export { nextStepClaims } from './nextstep.js';
 export { CALL_PAGE_SCRIPT, CALL_PAGE_STYLE, CALL_QUESTIONS, renderCallPage } from './page.js';
 export { checkPremise, PREMISE_PREFIX } from './premise.js';
 export { isQuietQuestion, quietAnswer, quietStretches, type QuietStretch } from './quiet.js';

@@ -36,7 +36,7 @@ Questions it understands: overview, changes, failures, restart, quality gate, co
 
 ## The report fact-checks itself
 
-Ask "Does the report match the log?" and Morning Call recomputes the numbers of `summary.json` from `events.jsonl`: restarts, patches, attempts, the funnel proposed ≥ verified ≥ merged ≥ confirmed fixed, the duration, every event the summary names, and duplicate event IDs. It leads with every mismatch; a value that is unknown is reported as not checked, never as a match.
+Ask "Does the report match the log?" and Morning Call recomputes the numbers of `summary.json` from `events.jsonl`: restarts, patches, attempts, the funnel proposed ≥ verified ≥ merged ≥ confirmed fixed, the duration, every event the summary names, and duplicate event IDs. It leads with every mismatch; a value that is unknown is reported as not checked, never as a match. It also checks the next-step text for a claim that no reason was given and for amounts of money the summary does not record.
 
 ```text
 1 mismatch between the summary and the event log. Attempts: summary.attempts is 2, but the event log shows 1 task start. 6 other checks passed.
